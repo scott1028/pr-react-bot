@@ -37,6 +37,7 @@ examples:
   pr-review-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
   pr-review-bot claude --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
   pr-review-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo
+  pr-review-bot -r
   pr-review-bot --resume
   pr-review-bot -l
 """
@@ -77,6 +78,7 @@ def get_parser() -> argparse.ArgumentParser:
         help="positional prompt; ignored in favour of ./prompt.md",
     )
     parser.add_argument(
+        "-r",
         "--resume",
         action="store_true",
         help="attach to this working directory's background daemon",
@@ -189,7 +191,7 @@ def parse_args(argv: list[str] | None = None) -> RunConfig | None:
     args = parser.parse_args(parser_args)
 
     if args.resume:
-        if raw_args != ["--resume"]:
+        if raw_args not in (["-r"], ["--resume"]):
             parser.error("--resume must be used alone")
         return None
 

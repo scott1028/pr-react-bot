@@ -59,6 +59,8 @@ git submodule update --init -- references/pr-discover
 make -C references/pr-discover install
 ```
 
+要在 Linux 遠端部署並設定開機自啟，請看 [Bot 設定指南](bot-setup.md)。
+
 ## 每一輪 loop 做什麼
 
 每一輪都照同樣的四個步驟走：

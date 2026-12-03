@@ -81,7 +81,7 @@ pr-review-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 `pr-discover`、`gh` 和 agent（實際去審 PR 的 AI process）。
 
 啟動後，工具會替你目前的工作目錄開一個 daemon，然後接上去。之後想接回來，
-就到同一個目錄單獨跑 `--resume`，原本開著的 dashboard 會自己退出，由新的接手。daemon
+就到同一個目錄單獨跑 `-r`（`--resume`），原本開著的 dashboard 會自己退出，由新的接手。daemon
 掛了或連線斷了，dashboard 關掉後會在 stderr 印出原因，但工具不會自己重開 daemon。
 `--dry-run` 則一律在前台跑。
 

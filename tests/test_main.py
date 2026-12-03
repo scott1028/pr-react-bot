@@ -186,11 +186,14 @@ class NoPreflightTest(MainTestCase):
         metadata = SimpleNamespace(config={"ai_cli": "codex", "prompt": "review"})
         self.patch(daemon, "get_resume_metadata", return_value=metadata)
 
-        code, _, _ = self.run_main(["--resume"])
+        for resume_flag in ("--resume", "-r"):
+            with self.subTest(resume_flag=resume_flag):
+                code, _, _ = self.run_main([resume_flag])
 
-        self.assertEqual(code, 0)
+                self.assertEqual(code, 0)
         self.assert_untouched()
-        self.dashboard.return_value.run.assert_called_once()
+        self.start_daemon.assert_not_called()
+        self.assertEqual(self.dashboard.return_value.run.call_count, 2)
 
     def test_list_skips_preflight_and_prompt(self):
         self.patch(daemon, "get_live_workspaces", return_value=[])

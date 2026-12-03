@@ -91,8 +91,8 @@ prints `pr-discover`'s reason and exits 1, before any daemon starts and before
 and the agent (the AI process that actually reviews a PR).
 
 When you start it, the tool spawns a daemon for your current working directory and
-attaches to it. To come back later, run `--resume` on its own from the same directory; the
-dashboard that was open quits and the new one takes over. If the daemon dies or the
+attaches to it. To come back later, run `-r` (`--resume`) on its own from the same directory.
+The dashboard that was open quits and the new one takes over. If the daemon dies or the
 connection drops, the reason is printed on stderr once the dashboard closes, but the tool
 never restarts the daemon. `--dry-run` always runs in the foreground.
 

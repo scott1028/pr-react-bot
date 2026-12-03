@@ -48,6 +48,7 @@ class ConfigParityTest(unittest.TestCase):
             "https://github.com/<owner>/<repo>/pull/<pr-number>",
             "pr-review-bot codex --pr-url "
             "https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo",
+            "pr-review-bot -r",
             "pr-review-bot --resume",
             "pr-review-bot -l",
         )
@@ -340,6 +341,9 @@ class ConfigParityTest(unittest.TestCase):
             "--resume -- --yolo",
             "--resume codex review --repo-url o/r --author me",
             "codex review --repo-url o/r --author me --resume",
+            "-r --dry-run",
+            "-r -- --yolo",
+            "-r --resume",
             "-l --dry-run",
             "--list --resume",
             "codex review --repo-url o/r --author me -l",
