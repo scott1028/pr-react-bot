@@ -1,6 +1,6 @@
 **繁體中文** | [English](README.en.md)
 
-# <img src="docs/icon.png" width="40" alt="" /> auto-review-pr-dashboard
+# <img src="docs/icon.png" width="40" alt="" /> PR-Review-Bot
 
 ![看板娘：薄荷青與橘色的機械人專員，舉著放大鏡，身邊飄著 PR 螢幕](docs/mascot.png)
 
@@ -34,23 +34,23 @@ make install
 裝完開一個新的 shell 就能用了。`make install` 實際做了哪些事、還有哪些 make 指令可以用，
 寫在 guide 的[安裝做了哪些事](docs/guide.md#安裝做了哪些事)。
 
-沒有 uv 的話，先 `pip install .`，再用 `python3 -m auto_review_pr_dashboard` 跑。連 Python
+沒有 uv 的話，先 `pip install .`，再用 `python3 -m pr_review_bot` 跑。連 Python
 都不想裝，可以到
-[Releases](https://github.com/scott1028/auto-review-pr-dashboard/releases)
+[Releases](https://github.com/scott1028/pr-review-bot/releases)
 下載打包好的執行檔：
 
 - Linux 用 AppImage，`x86_64` 和 `aarch64` 都有。系統沒有 FUSE 的話（AppImage 靠它把自己
   掛載起來），在命令前面加上 `APPIMAGE_EXTRACT_AND_RUN=1`。
-- macOS 用 tar.gz（只有 Apple Silicon），解開後執行 `bin/auto-review-pr-dashboard`。
+- macOS 用 tar.gz（只有 Apple Silicon），解開後執行 `bin/` 裡的啟動程式。
 
 ## 開始審 PR
 
 用法只要記一句話：prompt 決定*怎麼審*，flag 決定*審哪些*。
 
 ```bash
-auto-review-pr-dashboard <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
-auto-review-pr-dashboard --resume
-auto-review-pr-dashboard -l
+pr-review-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
+pr-review-bot --resume
+pr-review-bot -l
   scope — 至少要有 --repo-url / --pr-url 之一:
   --repo-url OWNER/REPO|URL  要搜尋的 repo(可重複;需搭配 --author)
   --pr-url URL               只審這個 PR(可重複;不需要 --author)
@@ -66,9 +66,9 @@ auto-review-pr-dashboard -l
   -h, --help          印出完整說明和範例
   -- ARGS...          把 ARGS 塞給 <ai_cli>:內建 flag 之後、prompt 之前
 
-auto-review-pr-dashboard codex --repo-url owner/repo --author <login> --dry-run
-auto-review-pr-dashboard claude --pr-url https://github.com/owner/repo/pull/<n>
-auto-review-pr-dashboard codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
+pr-review-bot codex --repo-url owner/repo --author <login> --dry-run
+pr-review-bot claude --pr-url https://github.com/owner/repo/pull/<n>
+pr-review-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 ```
 
 範圍只看 flag，不會從 prompt 的文字去猜，所以搜尋做不到的條件，像是「有 label X 的 PR」，
@@ -179,7 +179,7 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 
 - `--parallel` 開多個 agent 時，它們共用同一個工作目錄；如果都用固定檔名的暫存檔，
   就會撞在一起。
-- `-l` 是讀 `/proc`，找以 `-m auto_review_pr_dashboard.daemon`（`daemon.py` 的
+- `-l` 是讀 `/proc`，找以 `-m pr_review_bot.daemon`（`daemon.py` 的
   `DAEMON_MODULE`）啟動的 daemon，所以只支援 Linux，也只看得到你自己這個使用者的
   daemon。dashboard 本身則需要 TTY。
 - 用量上限是靠比對 agent 的錯誤訊息來判斷的，這份樣式清單只能盡量涵蓋。看到新的措辭，

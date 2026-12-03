@@ -32,7 +32,7 @@ from .store import DEFAULT_BASE_DIR, Store
 PROTOCOL_VERSION = 1
 STARTUP_TIMEOUT_SEC = 5
 RUNTIME_FILE_NAME = "daemon.json"
-DAEMON_MODULE = "auto_review_pr_dashboard.daemon"
+DAEMON_MODULE = "pr_review_bot.daemon"
 PROC_DIR = Path("/proc")
 DAEMON_LOG_FILE_NAME = "daemon.log"
 MAX_CLIENT_BUFFER_BYTES = 1024 * 1024
@@ -86,6 +86,7 @@ class RuntimeMetadata:
 def get_socket_path(cwd: Path | str) -> Path:
     resolved_cwd = str(Path(cwd).resolve())
     cwd_hash = hashlib.sha256(resolved_cwd.encode("utf-8")).hexdigest()[:20]
+    # Reuse the socket and startup lock across the app rename.
     runtime_dir = (
         Path(tempfile.gettempdir()) / f"auto-review-pr-dashboard-{os.getuid()}"
     )
@@ -162,7 +163,10 @@ def get_live_workspaces() -> list[RuntimeMetadata]:
     for entry in PROC_DIR.glob("[0-9]*"):
         try:
             argv = (entry / "cmdline").read_bytes().decode("utf-8").rstrip("\0")
-            if argv.split("\0")[-2:] != ["-m", DAEMON_MODULE]:
+            if argv.split("\0")[-2:] not in (
+                ["-m", DAEMON_MODULE],
+                ["-m", "auto_review_pr_dashboard.daemon"],
+            ):
                 continue
             cwd = (entry / "cwd").resolve()
         except (OSError, UnicodeDecodeError, ValueError):
@@ -207,7 +211,7 @@ def _start_daemon_locked(
     if _get_is_socket_live(socket_path):
         raise SessionError(
             "a daemon is already running in this working directory; "
-            "use auto-review-pr-dashboard --resume"
+            "use pr-review-bot --resume"
         )
 
     # Nothing cleans up after a SIGKILL, an OOM or a crash: the agent outlives the
@@ -257,7 +261,7 @@ def _start_daemon_locked(
                 process.stdin.write(payload.encode("utf-8"))
             threading.Thread(
                 target=process.wait,
-                name="auto-review-pr-dashboard-daemon-wait",
+                name="pr-review-bot-daemon-wait",
                 daemon=True,
             ).start()
         except OSError as error:
@@ -452,5 +456,5 @@ if __name__ == "__main__":
         # out of argv, then closes the pipe.
         sys.exit(_run_daemon(sys.stdin.read()))
     except SessionError as error:
-        print(f"auto-review-pr-dashboard: {error}", file=sys.stderr)
+        print(f"pr-review-bot: {error}", file=sys.stderr)
         sys.exit(1)

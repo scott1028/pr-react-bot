@@ -1,6 +1,6 @@
 **繁體中文** | [English](guide.en.md)
 
-# auto-review-pr-dashboard 使用指南
+# PR-Review-Bot 使用指南
 
 這份指南補充 [README](../README.md) 沒寫的細節。第一次用的話，看 README 就夠了；遇到問題，
 或想知道某個行為背後的原因，再回來查這裡。
@@ -24,8 +24,8 @@
 
 ## 安裝做了哪些事
 
-`make install` 會先跑 `uv tool install .`，把 `auto-review-pr-dashboard` 放上 `PATH`。
-接著在 `~/.bashrc.d/auto-review-pr-dashboard` 放一個 symlink，裡面定義了一個同名的 shell
+`make install` 會先跑 `uv tool install .`，把 `pr-review-bot` 放上 `PATH`。
+接著在 `~/.bashrc.d/pr-review-bot` 放一個 symlink，裡面定義了一個同名的 shell
 function，要開新的 shell 才會載入它。
 
 為什麼需要這個 function？因為你的 `ai_cli` 可能是一個 bash function，而不是執行檔。這個
@@ -50,9 +50,14 @@ shell function 就是所謂的 wrapper，它會用 `BASH_FUNC_<name>%%` 把你�
 | `make clean` | 刪掉 `.venv`、`__pycache__` 和產生出來的 `requirements.txt` |
 | `make requirements` | 選用：從 `uv.lock` 產生版本鎖死的 `requirements.txt` |
 
-`pr-discover` 不用 AppImage 的話，就從原始碼裝：clone
-[pr-discover](https://github.com/scott1028/pr-discover)，在它的目錄裡跑 `make install`。
-這需要 Python 3.10 以上和 uv，裝完 `pr-discover` 就在 `PATH` 上了。
+從原始碼安裝 `pr-discover` 時，可以使用 `references/pr-discover` 裡鎖定版本的子模組。
+你需要 Python 3.10 以上、uv，以及能存取此 GitHub repo 的 SSH 別名 `github.com-scott1028`。
+在 PR-Review-Bot 的根目錄執行下列指令，裝完 `pr-discover` 就在 `PATH` 上了。
+
+```bash
+git submodule update --init -- references/pr-discover
+make -C references/pr-discover install
+```
 
 ## 每一輪 loop 做什麼
 

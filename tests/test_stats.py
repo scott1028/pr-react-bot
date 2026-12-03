@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from auto_review_pr_dashboard.models import LoopRecord, PrItem, PrState
-from auto_review_pr_dashboard.stats import get_stats
+from pr_review_bot.models import LoopRecord, PrItem, PrState
+from pr_review_bot.stats import get_stats
 
 
 def make_item(number, state, duration_sec=None):

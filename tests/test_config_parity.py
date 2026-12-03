@@ -8,13 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_review_pr_dashboard.__main__ import (
+from pr_review_bot.__main__ import (
     PromptError,
     get_parser,
     get_prompt,
     parse_args,
 )
-from auto_review_pr_dashboard.config import (
+from pr_review_bot.config import (
     AI_CLI_FLAGS,
     SUPPORTED_AI_CLIS,
     RunConfig,
@@ -38,18 +38,18 @@ class ConfigParityTest(unittest.TestCase):
     def test_help_has_generic_usage_examples(self):
         help_text = get_parser().format_help()
         examples = (
-            "auto-review-pr-dashboard codex --repo-url "
+            "pr-review-bot codex --repo-url "
             "https://github.com/owner/repo --author <author-username> --dry-run",
-            "auto-review-pr-dashboard codex --repo-url "
+            "pr-review-bot codex --repo-url "
             "https://github.com/<owner>/<repo1> --repo-url "
             "https://github.com/<owner>/<repo2> --author <author-username> "
             "--reviewer <reviewer-username>",
-            "auto-review-pr-dashboard codex --pr-url "
+            "pr-review-bot codex --pr-url "
             "https://github.com/<owner>/<repo>/pull/<pr-number>",
-            "auto-review-pr-dashboard codex --pr-url "
+            "pr-review-bot codex --pr-url "
             "https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo",
-            "auto-review-pr-dashboard --resume",
-            "auto-review-pr-dashboard -l",
+            "pr-review-bot --resume",
+            "pr-review-bot -l",
         )
         for example in examples:
             self.assertIn(example, help_text)
@@ -174,7 +174,7 @@ class ConfigParityTest(unittest.TestCase):
             "https://github.com/o/r/pull/7",
         )[-1]
         self.assertTrue(prompt.startswith(prompt_file_content))
-        self.assertIn("[auto-review-pr-dashboard scope]", prompt)
+        self.assertIn("[pr-review-bot scope]", prompt)
 
     def test_prompt_file_makes_positional_prompt_optional(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

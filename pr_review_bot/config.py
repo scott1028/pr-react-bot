@@ -32,7 +32,7 @@ SUPPORTED_AI_CLIS = tuple(AI_CLI_FLAGS)
 # `skipped` detection and cause duplicate comments on an unchanged head SHA.
 SCOPE_PROMPT_TEMPLATE = """
 ---
-[auto-review-pr-dashboard scope]
+[pr-review-bot scope]
 This is an automated scheduled run with no user present. Do not ask any question;
 post the review directly (autonomous mode).
 Review exactly this one pull request: {url}

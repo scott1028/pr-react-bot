@@ -1,6 +1,6 @@
 [繁體中文](README.md) | **English**
 
-# <img src="docs/icon.png" width="40" alt="" /> auto-review-pr-dashboard
+# <img src="docs/icon.png" width="40" alt="" /> PR-Review-Bot
 
 ![Mascot: a mint-teal mechanical robot agent with a magnifying glass](docs/mascot.png)
 
@@ -40,15 +40,15 @@ other make targets, are in the guide under
 [What install does](docs/guide.en.md#what-install-does).
 
 No uv? Run `pip install .`, then start the tool with
-`python3 -m auto_review_pr_dashboard`. Don't want Python at all?
-[Releases](https://github.com/scott1028/auto-review-pr-dashboard/releases) has prebuilt
+`python3 -m pr_review_bot`. Don't want Python at all?
+[Releases](https://github.com/scott1028/pr-review-bot/releases) has prebuilt
 binaries:
 
 - Linux: an AppImage, for both `x86_64` and `aarch64`. If your system has no FUSE (the
   AppImage uses it to mount itself), put `APPIMAGE_EXTRACT_AND_RUN=1` in front of the
   command.
-- macOS: a tar.gz, for Apple Silicon (`aarch64`) only. Unpack it and run
-  `bin/auto-review-pr-dashboard`.
+- macOS: a tar.gz, for Apple Silicon (`aarch64`) only. Unpack it and run the launcher in
+  `bin/`.
 
 ## Start reviewing PRs
 
@@ -56,9 +56,9 @@ There's one rule to remember: the prompt decides *how* to review, the flags deci
 PRs.
 
 ```bash
-auto-review-pr-dashboard <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
-auto-review-pr-dashboard --resume
-auto-review-pr-dashboard -l
+pr-review-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
+pr-review-bot --resume
+pr-review-bot -l
   scope — at least one of --repo-url / --pr-url:
   --repo-url OWNER/REPO|URL  repos to search (repeatable; needs --author)
   --pr-url URL               review only this PR (repeatable; no --author needed)
@@ -74,9 +74,9 @@ auto-review-pr-dashboard -l
   -h, --help          print the full help and examples
   -- ARGS...          pass ARGS to <ai_cli>: after built-in flags, before the prompt
 
-auto-review-pr-dashboard codex --repo-url owner/repo --author <login> --dry-run
-auto-review-pr-dashboard claude --pr-url https://github.com/owner/repo/pull/<n>
-auto-review-pr-dashboard codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
+pr-review-bot codex --repo-url owner/repo --author <login> --dry-run
+pr-review-bot claude --pr-url https://github.com/owner/repo/pull/<n>
+pr-review-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 ```
 
 Scope comes only from the flags; the tool never guesses it from the prompt text. So a
@@ -203,7 +203,7 @@ Between shift changes, `logs/` keeps only **the 10 most recent loop directories*
 
 - With `--parallel`, the agents share one working directory, so temp files with fixed
   names collide.
-- `-l` reads `/proc` for processes started as `-m auto_review_pr_dashboard.daemon`
+- `-l` reads `/proc` for processes started as `-m pr_review_bot.daemon`
   (`DAEMON_MODULE` in `daemon.py`), so it only works on Linux and only sees your own
   user's daemons. The dashboard itself needs a TTY.
 - Usage limits are detected by matching the agent's error output, and the pattern list

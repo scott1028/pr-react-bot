@@ -1,6 +1,6 @@
 [繁體中文](guide.md) | **English**
 
-# auto-review-pr-dashboard guide
+# PR-Review-Bot guide
 
 This guide covers the details the [README](../README.en.md) leaves out. For a first run,
 the README is enough; come back here when something goes wrong or you want to know why the
@@ -25,8 +25,8 @@ tool behaves a certain way.
 
 ## What install does
 
-`make install` first runs `uv tool install .`, which puts `auto-review-pr-dashboard` on
-`PATH`. Then it leaves a symlink at `~/.bashrc.d/auto-review-pr-dashboard` that defines a
+`make install` first runs `uv tool install .`, which puts `pr-review-bot` on
+`PATH`. Then it leaves a symlink at `~/.bashrc.d/pr-review-bot` that defines a
 shell function of the same name; a new shell is what loads it.
 
 Why the function? Your `ai_cli` may be a bash function rather than a binary. This shell
@@ -52,9 +52,15 @@ Every make target:
 | `make clean` | removes `.venv`, `__pycache__`, and the generated `requirements.txt` |
 | `make requirements` | optional: generates a pinned `requirements.txt` from `uv.lock` |
 
-To install `pr-discover` from source instead of the AppImage, clone
-[pr-discover](https://github.com/scott1028/pr-discover) and run `make install` in its
-directory. That needs Python 3.10 or newer and uv, and puts `pr-discover` on your `PATH`.
+To install `pr-discover` from source, use the pinned Git submodule at
+`references/pr-discover`. You need Python 3.10 or newer, uv, and the SSH host alias
+`github.com-scott1028` configured with access to the GitHub repo.
+Run these commands from the PR-Review-Bot repo root to put `pr-discover` on your `PATH`.
+
+```bash
+git submodule update --init -- references/pr-discover
+make -C references/pr-discover install
+```
 
 ## What each loop round does
 

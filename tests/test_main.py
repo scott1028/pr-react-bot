@@ -12,11 +12,11 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_review_pr_dashboard import __main__ as cli
-from auto_review_pr_dashboard import app, client, daemon, discover, gate, runner
-from auto_review_pr_dashboard.config import RunConfig
-from auto_review_pr_dashboard.discover import DiscoveredPr, DiscoverError
-from auto_review_pr_dashboard.models import SkipReason
+from pr_review_bot import __main__ as cli
+from pr_review_bot import app, client, daemon, discover, gate, runner
+from pr_review_bot.config import RunConfig
+from pr_review_bot.discover import DiscoveredPr, DiscoverError
+from pr_review_bot.models import SkipReason
 
 HEAD = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
 SCOPE = ["--repo-url", "o/r", "--author", "me"]
@@ -75,7 +75,7 @@ class PreflightTest(MainTestCase):
                 code, stdout, stderr = self.run_main(argv)
 
                 self.assertEqual((code, stdout), (1, ""))
-                self.assertIn("auto-review-pr-dashboard: ", stderr)
+                self.assertIn("pr-review-bot: ", stderr)
                 self.assertIn("is not a pull request url", stderr)
                 self.assertFalse(self.prompt_path.exists())
                 self.start_daemon.assert_not_called()
@@ -91,7 +91,7 @@ class PreflightTest(MainTestCase):
         self.assertEqual((code, stdout), (1, ""))
         self.assertEqual(
             stderr,
-            "auto-review-pr-dashboard: pr-discover is not usable: cannot run "
+            "pr-review-bot: pr-discover is not usable: cannot run "
             "pr-discover: [Errno 13] Permission denied: 'pr-discover'\n",
         )
         self.start_daemon.assert_not_called()
@@ -144,7 +144,7 @@ class StartTest(MainTestCase):
 
         self.assertEqual(code, 1)
         self.assertIn(
-            "auto-review-pr-dashboard: prompt.md must not be empty", stderr
+            "pr-review-bot: prompt.md must not be empty", stderr
         )
         self.start_daemon.assert_not_called()
 
@@ -160,7 +160,7 @@ class StartTest(MainTestCase):
                 code, stdout, stderr = self.run_main(START)
 
                 self.assertEqual((code, stdout), (1, ""))
-                self.assertEqual(stderr, f"auto-review-pr-dashboard: {message}\n")
+                self.assertEqual(stderr, f"pr-review-bot: {message}\n")
 
     def test_quit_prints_nothing(self):
         self.dashboard.return_value.run.return_value = "stopped"
@@ -174,7 +174,7 @@ class StartTest(MainTestCase):
         code, _, stderr = self.run_main(START)
 
         self.assertEqual(code, 1)
-        self.assertIn("auto-review-pr-dashboard: already running", stderr)
+        self.assertIn("pr-review-bot: already running", stderr)
 
 
 class NoPreflightTest(MainTestCase):
@@ -277,7 +277,7 @@ class DryRunTest(MainTestCase):
         code, _, stderr = self.run_main(DRY_RUN)
 
         self.assertEqual(code, 1)
-        self.assertIn("auto-review-pr-dashboard: gone", stderr)
+        self.assertIn("pr-review-bot: gone", stderr)
 
 
 if __name__ == "__main__":

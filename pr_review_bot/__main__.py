@@ -1,4 +1,4 @@
-"""CLI entry point: `python3 -m auto_review_pr_dashboard <ai_cli> [<prompt>] [options]`."""
+"""CLI entry point: `python3 -m pr_review_bot <ai_cli> [<prompt>] [options]`."""
 
 from __future__ import annotations
 
@@ -32,13 +32,13 @@ ai_cli arguments:
   and before the prompt.
 
 examples:
-  auto-review-pr-dashboard codex --repo-url https://github.com/owner/repo --author <author-username> --dry-run
-  auto-review-pr-dashboard codex --repo-url https://github.com/<owner>/<repo1> --repo-url https://github.com/<owner>/<repo2> --author <author-username> --reviewer <reviewer-username>
-  auto-review-pr-dashboard codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
-  auto-review-pr-dashboard claude --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
-  auto-review-pr-dashboard codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo
-  auto-review-pr-dashboard --resume
-  auto-review-pr-dashboard -l
+  pr-review-bot codex --repo-url https://github.com/owner/repo --author <author-username> --dry-run
+  pr-review-bot codex --repo-url https://github.com/<owner>/<repo1> --repo-url https://github.com/<owner>/<repo2> --author <author-username> --reviewer <reviewer-username>
+  pr-review-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
+  pr-review-bot claude --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
+  pr-review-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo
+  pr-review-bot --resume
+  pr-review-bot -l
 """
 
 # Both spellings of the listing flag, shared by parse_args and main so the
@@ -56,7 +56,7 @@ class PromptError(RuntimeError):
 
 def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="auto-review-pr-dashboard",
+        prog="pr-review-bot",
         description=(
             "Loop over open PRs and review each one with an AI CLI, one process per PR, "
             "with a dashboard showing progress, per-PR logs, and cancel / resume. Search scope "
@@ -304,7 +304,7 @@ def print_workspaces() -> int:
     print()
     print(
         f"{len(workspaces)} live daemon{'s' if len(workspaces) > 1 else ''} "
-        "\u2014 cd into one, then: auto-review-pr-dashboard --resume"
+        "\u2014 cd into one, then: pr-review-bot --resume"
     )
     return 0
 
@@ -337,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
                 return print_dry_run(config)
             metadata = start_daemon(config, store)
     except (PreflightError, PromptError, GhError, DiscoverError, SessionError) as error:
-        print(f"auto-review-pr-dashboard: {error}", file=sys.stderr)
+        print(f"pr-review-bot: {error}", file=sys.stderr)
         return 1
 
     from .app import AutoReviewPrDashboardApp
@@ -346,16 +346,16 @@ def main(argv: list[str] | None = None) -> int:
     result = app.run()
     if result == "background":
         print(
-            "auto-review-pr-dashboard: running in background; "
-            "resume with auto-review-pr-dashboard --resume"
+            "pr-review-bot: running in background; "
+            "resume with pr-review-bot --resume"
         )
     elif result == "replaced":
         print(
-            "auto-review-pr-dashboard: this dashboard was replaced by a newer --resume"
+            "pr-review-bot: this dashboard was replaced by a newer --resume"
         )
     elif result in ("connection-error", "disconnected"):
         # The app records why the connection died; only here can it be read.
-        print(f"auto-review-pr-dashboard: {app.exit_message}", file=sys.stderr)
+        print(f"pr-review-bot: {app.exit_message}", file=sys.stderr)
         return 1
     return 0
 

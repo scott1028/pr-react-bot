@@ -17,19 +17,19 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_review_pr_dashboard import daemon, server
-from auto_review_pr_dashboard.client import SessionClient
-from auto_review_pr_dashboard.config import RunConfig
-from auto_review_pr_dashboard.daemon import (
+from pr_review_bot import daemon, server
+from pr_review_bot.client import SessionClient
+from pr_review_bot.config import RunConfig
+from pr_review_bot.daemon import (
     PROTOCOL_VERSION,
     RuntimeMetadata,
     get_runtime_path,
     load_runtime_metadata,
 )
-from auto_review_pr_dashboard.models import LoopRecord, PrItem
-from auto_review_pr_dashboard.runner import LoopRunner
-from auto_review_pr_dashboard.server import RECYCLE_EVERY_LOOPS, SessionServer
-from auto_review_pr_dashboard.store import Store
+from pr_review_bot.models import LoopRecord, PrItem
+from pr_review_bot.runner import LoopRunner
+from pr_review_bot.server import RECYCLE_EVERY_LOOPS, SessionServer
+from pr_review_bot.store import Store
 from tests import runtime_isolation
 from tests.runtime_isolation import kill_agent
 
@@ -471,7 +471,7 @@ class SessionServerTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(get_runtime_path(self.store).exists())
 
     async def test_recycle_wipes_tmp_and_hands_the_loop_to_a_new_daemon(self):
-        base_dir = self.socket_path.parent / ".tmp" / "auto-review-pr-dashboard"
+        base_dir = self.socket_path.parent / ".tmp" / "pr-review-bot"
         store = Store(base_dir)
         store.prepare()
         other_tool_file = base_dir.parent / "other-tool.md"

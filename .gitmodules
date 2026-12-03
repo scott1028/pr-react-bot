@@ -1,0 +1,3 @@
+[submodule "references/pr-discover"]
+	path = references/pr-discover
+	url = git@github.com-scott1028:scott1028/pr-discover.git

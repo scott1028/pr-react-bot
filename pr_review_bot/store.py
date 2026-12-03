@@ -14,6 +14,7 @@ from pathlib import Path
 from .config import RunConfig
 from .models import LoopRecord, PrItem
 
+# Keep existing review history available across the app rename.
 DEFAULT_BASE_DIR = Path(".tmp/auto-review-pr-dashboard")
 # Counted in loops, not hours: a loop lasts as long as its PRs take to review, and
 # --interval only spaces loops apart, so no setting maps to a real time span. At

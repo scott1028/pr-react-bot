@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_review_pr_dashboard import gate
-from auto_review_pr_dashboard.models import Classification, PostKind, Verdict
+from pr_review_bot import gate
+from pr_review_bot.models import Classification, PostKind, Verdict
 
 HEAD = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
 OLD_HEAD = "9999999999999999999999999999999999999999"

@@ -1,4 +1,4 @@
-# Sourced from ~/.bashrc.d/auto-review-pr-dashboard (a symlink to this file).
+# Sourced from ~/.bashrc.d/pr-review-bot (a symlink to this file).
 #
 # Export the selected ai_cli function as BASH_FUNC_<name>%% for child processes.
 # Agent shells use `bash -ic`, so ~/.bashrc may define helpers or replace it.
@@ -6,12 +6,12 @@
 #
 # The CLI itself is installed separately by `make install` (uv tool install).
 
-auto-review-pr-dashboard() {
+pr-review-bot() {
   # `type -P` skips this function and finds the installed executable on PATH.
   local cli
-  cli="$(type -P auto-review-pr-dashboard)"
+  cli="$(type -P pr-review-bot)"
   if [ -z "$cli" ]; then
-    echo "auto-review-pr-dashboard: CLI not on PATH; run 'make install' in the repo" >&2
+    echo "pr-review-bot: CLI not on PATH; run 'make install' in the repo" >&2
     return 1
   fi
 

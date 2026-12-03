@@ -14,9 +14,9 @@ from textual.widgets import Footer, RichLog, Static
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_review_pr_dashboard import app as app_module
-from auto_review_pr_dashboard import runner as runner_module
-from auto_review_pr_dashboard.app import (
+from pr_review_bot import app as app_module
+from pr_review_bot import runner as runner_module
+from pr_review_bot.app import (
     MAX_BUFFERED_LOG_LINES,
     STATE_STYLE,
     VERDICT_STYLE,
@@ -27,8 +27,8 @@ from auto_review_pr_dashboard.app import (
     PrTable,
     get_cells_signature,
 )
-from auto_review_pr_dashboard.config import RunConfig
-from auto_review_pr_dashboard.models import (
+from pr_review_bot.config import RunConfig
+from pr_review_bot.models import (
     Classification,
     LoopRecord,
     PostedComment,
@@ -38,13 +38,13 @@ from auto_review_pr_dashboard.models import (
     SkipReason,
     Verdict,
 )
-from auto_review_pr_dashboard.daemon import (
+from pr_review_bot.daemon import (
     PROTOCOL_VERSION,
     RuntimeMetadata,
     SessionError,
     get_socket_path,
 )
-from auto_review_pr_dashboard.store import Store
+from pr_review_bot.store import Store
 
 
 def make_item(number, repo="o/r", state=PrState.QUEUED, verdict=Verdict.FULL, title=None):

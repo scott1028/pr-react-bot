@@ -3,7 +3,7 @@ revision = 3
 requires-python = ">=3.10"
 
 [[package]]
-name = "auto-review-pr-dashboard"
+name = "pr-review-bot"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [

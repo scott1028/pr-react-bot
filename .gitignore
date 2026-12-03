@@ -8,4 +8,5 @@ __pycache__/
 
 # Generated from uv.lock by: make requirements
 /requirements.txt
-/references/
+/references/*
+!/references/pr-discover

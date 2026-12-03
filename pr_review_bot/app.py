@@ -459,7 +459,7 @@ class AutoReviewPrDashboardApp(App):
         Binding("q", "quit_app", "stop & quit"),
     ]
 
-    TITLE = "auto-review-pr-dashboard"
+    TITLE = "PR-Review-Bot"
     paused = reactive(False, bindings=True)
 
     def __init__(

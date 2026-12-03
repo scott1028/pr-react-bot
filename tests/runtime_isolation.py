@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from auto_review_pr_dashboard.daemon import get_socket_path
+from pr_review_bot.daemon import get_socket_path
 
 ISOLATED_TEMP_DIR = ""
 _previous_tempdir = None
