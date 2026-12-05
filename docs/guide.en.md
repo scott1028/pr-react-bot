@@ -171,7 +171,7 @@ and hands the loop state to its successor via stdin. The TUI waits for a new `ru
 ## Tests and releases
 
 ```bash
-make test                               # 237 tests, no network
+make test                               # 249 tests, no network
 python3 -m unittest discover -s tests   # same, without uv
 ```
 

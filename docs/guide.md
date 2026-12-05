@@ -151,7 +151,7 @@ stdin 交給接班的新 daemon。TUI 會等 `daemon.json` 出現新的 `run_id`
 ## 跑測試和發新版
 
 ```bash
-make test                               # 237 個測試,不連網
+make test                               # 249 個測試,不連網
 python3 -m unittest discover -s tests   # 同上,不用 uv
 ```
 
