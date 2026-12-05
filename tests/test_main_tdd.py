@@ -1,0 +1,62 @@
+"""TDD guardrails: main() refuses a start before the preflight, without a traceback."""
+
+import contextlib
+import io
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pr_review_bot import __main__ as cli
+from pr_review_bot import daemon, runner
+from tests.test_main import DRY_RUN, START, MainTestCase
+
+
+class StartRefusalTest(MainTestCase):
+    def test_a_refused_start_is_reported_before_the_preflight(self):
+        self.patch(
+            daemon, "get_start_error", return_value="a daemon is already running"
+        )
+        stderr = io.StringIO()
+
+        with contextlib.redirect_stderr(stderr):
+            code = cli.main(START)
+
+        self.assertEqual(code, 1)
+        self.assertIn("a daemon is already running", stderr.getvalue())
+        self.preflight_discover.assert_not_called()
+        self.start_daemon.assert_not_called()
+        self.assertFalse(self.prompt_path.exists())
+
+    def test_a_dry_run_still_runs_beside_a_live_daemon(self):
+        self.patch(
+            daemon, "get_start_error", return_value="a daemon is already running"
+        )
+        self.patch(runner, "discover_prs", return_value=[])
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(DRY_RUN)
+
+        self.assertEqual(code, 0)
+        self.preflight_discover.assert_called()
+
+    def test_a_permission_error_is_one_line_not_a_traceback(self):
+        self.start_daemon.side_effect = PermissionError(
+            13, "Permission denied", ".tmp/auto-review-pr-dashboard/daemon.log"
+        )
+        stderr = io.StringIO()
+
+        with contextlib.redirect_stderr(stderr):
+            try:
+                code = cli.main(START)
+            except PermissionError:
+                code = "raised"
+
+        self.assertEqual(code, 1)
+        self.assertIn("pr-review-bot: ", stderr.getvalue())
+        self.assertIn("Permission denied", stderr.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

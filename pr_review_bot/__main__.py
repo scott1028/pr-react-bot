@@ -40,11 +40,15 @@ examples:
   pr-review-bot -r
   pr-review-bot --resume
   pr-review-bot -l
+  pr-review-bot --kill <dir> --kill <dir>
+  pr-review-bot --kill-all
 """
 
-# Both spellings of the listing flag, shared by parse_args and main so the
-# "must be used alone" rule and the dispatch cannot drift apart.
+# The exact argv of flags that must come alone, shared by parse_args and main so
+# the "must be used alone" rule and the dispatch cannot drift apart.
 LIST_ARGV = (["-l"], ["--list"])
+RESUME_ARGV = (["-r"], ["--resume"])
+KILL_ALL_ARGV = ["--kill-all"]
 
 
 class PreflightError(RuntimeError):
@@ -88,6 +92,18 @@ def get_parser() -> argparse.ArgumentParser:
         "--list",
         action="store_true",
         help="list working directories with a live background daemon to --resume",
+    )
+    parser.add_argument(
+        "--kill",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="stop the background daemon of working directory DIR (may be repeated)",
+    )
+    parser.add_argument(
+        "--kill-all",
+        action="store_true",
+        help="stop every background daemon you run",
     )
     parser.add_argument(
         "--repo-url",
@@ -191,13 +207,25 @@ def parse_args(argv: list[str] | None = None) -> RunConfig | None:
     args = parser.parse_args(parser_args)
 
     if args.resume:
-        if raw_args not in (["-r"], ["--resume"]):
+        if raw_args not in RESUME_ARGV:
             parser.error("--resume must be used alone")
         return None
 
     if args.list:
         if raw_args not in LIST_ARGV:
             parser.error("--list must be used alone")
+        return None
+
+    if args.kill_all:
+        if raw_args != KILL_ALL_ARGV:
+            parser.error("--kill-all must be used alone")
+        return None
+
+    if args.kill:
+        # Alone means every other option still holds its default.
+        defaults = vars(parser.parse_args([]))
+        if ai_cli_args or vars(args) != defaults | {"kill": args.kill}:
+            parser.error("--kill must be used alone")
         return None
 
     if args.ai_cli is None:
@@ -311,16 +339,51 @@ def print_workspaces() -> int:
     return 0
 
 
+def print_stopped_daemons(cwds: list[Path] | None) -> int:
+    """Stop the daemons of `cwds`, or every one, and print what became of each."""
+    from .daemon import stop_daemons
+
+    stopped = stop_daemons(cwds)
+    stopped_cwds = {cwd for _pid, cwd, _is_stopped in stopped}
+    missing_cwds = [cwd for cwd in cwds or () if cwd not in stopped_cwds]
+    if not stopped and not missing_cwds:
+        print("no live background daemon found; nothing to stop")
+        return 0
+
+    rows = [
+        ("stopped" if is_stopped else "still stopping", str(cwd), f"pid {pid}")
+        for pid, cwd, is_stopped in stopped
+    ]
+    rows += [("not running", str(cwd), "") for cwd in missing_cwds]
+    status_width = max(len(status) for status, _cwd, _pid in rows)
+    cwd_width = max(len(cwd) for _status, cwd, _pid in rows)
+    print()
+    for status, cwd, pid in rows:
+        print(f"{status:<{status_width}}  {cwd:<{cwd_width}}  {pid}".rstrip())
+    print()
+    stopped_count = sum(1 for _pid, _cwd, is_stopped in stopped if is_stopped)
+    print(f"{stopped_count} daemon{'' if stopped_count == 1 else 's'} stopped")
+    return 0 if stopped_count == len(rows) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_args = list(sys.argv[1:] if argv is None else argv)
     config = parse_args(raw_args)
     if raw_args in LIST_ARGV:
         return print_workspaces()
+    if raw_args == KILL_ALL_ARGV:
+        return print_stopped_daemons(None)
+    if config is None and raw_args not in RESUME_ARGV:
+        # Only --kill is left; parse_args has checked it came alone.
+        kill_dirs = get_parser().parse_args(raw_args).kill
+        return print_stopped_daemons([Path(path).resolve() for path in kill_dirs])
 
     from .client import SessionClient
     from .daemon import (
         SessionError,
         get_resume_metadata,
+        get_socket_path,
+        get_start_error,
         start_daemon,
     )
     from .store import Store
@@ -333,12 +396,25 @@ def main(argv: list[str] | None = None) -> int:
             metadata = get_resume_metadata(store)
             config = RunConfig(**metadata.config)
         else:
+            # Before the preflight, so a refused start does not wait on pr-discover.
+            # start_daemon checks again under the lock.
+            if not config.dry_run:
+                error = get_start_error(store, get_socket_path(Path.cwd()))
+                if error:
+                    raise SessionError(error)
             run_preflight(config)
             config.prompt = get_prompt()
             if config.dry_run:
                 return print_dry_run(config)
             metadata = start_daemon(config, store)
-    except (PreflightError, PromptError, GhError, DiscoverError, SessionError) as error:
+    except (
+        PreflightError,
+        PromptError,
+        GhError,
+        DiscoverError,
+        SessionError,
+        PermissionError,
+    ) as error:
         print(f"pr-review-bot: {error}", file=sys.stderr)
         return 1
 

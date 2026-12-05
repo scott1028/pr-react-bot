@@ -393,7 +393,9 @@ class SessionServer:
                 else self.runner.record.to_dict(),
                 "recycle_count": self.recycle_count + 1,
             }
-            _start_daemon_locked(self.config, self.store, handoff=handoff)
+            _start_daemon_locked(
+                self.config, self.store, handoff=handoff, socket_path=self.socket_path
+            )
             # The successor's socket is live and this process still holds its
             # lock, so the sweep skips that pair and clears older stale ones.
             _remove_stale_runtime_files(self.socket_path.parent)

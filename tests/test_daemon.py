@@ -740,9 +740,12 @@ class DaemonLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
             package_root = str(Path(__file__).resolve().parents[1])
             child_env = os.environ | {"PYTHONPATH": package_root}
             launch_code = (
+                "from pathlib import Path; "
+                "from pr_review_bot import daemon; "
                 "from pr_review_bot.config import RunConfig; "
                 "from pr_review_bot.daemon import start_daemon; "
                 "from pr_review_bot.store import Store; "
+                f"daemon.RUNTIME_ROOT = Path({runtime_isolation.ISOLATED_TEMP_DIR!r}); "
                 "start_daemon(RunConfig('codex', 'review'), Store())"
             )
             try:

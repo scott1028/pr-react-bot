@@ -47,7 +47,7 @@ Every make target:
 |---|---|
 | `make` | runs `uv sync`: dependencies only, into the local `.venv` |
 | `make install` | installs the CLI and the shell wrapper. Before this or any other reinstall, press `q` in the dashboard to stop the daemon: a running daemon keeps its old code, its next shift change starts the successor from the newly installed files, and if the two don't fit, the shift change fails and the daemon ends, with the reason in `daemon.log` |
-| `make uninstall` | removes both, including the daemon socket directory. It refuses while the daemon is running, so press `q` in the dashboard first, or force it with `FORCE=1`. It leaves `.tmp/auto-review-pr-dashboard/` alone, and removes the symlink only if it still points at this repo |
+| `make uninstall` | removes both, including the daemon socket directory. It refuses while the daemon is running, so press `q` in the dashboard or run `pr-review-bot --kill-all` first, or force it with `FORCE=1`. It leaves `.tmp/auto-review-pr-dashboard/` alone, and removes the symlink only if it still points at this repo |
 | `make test` | runs the tests in the uv environment |
 | `make clean` | removes `.venv`, `__pycache__`, and the generated `requirements.txt` |
 | `make requirements` | optional: generates a pinned `requirements.txt` from `uv.lock` |
@@ -131,6 +131,20 @@ special cases:
 The socket's directory is mode `0700`. A `.lock` next to it makes simultaneous startups
 wait their turn, and every start, shift change (recycle), and stop clears unclaimed
 `.lock`/`.sock` pairs.
+
+Whether a start may go ahead is checked before the `pr-discover` preflight, so a refused
+start doesn't wait for discovery, and checked again once it holds `.lock`. It is refused
+when this directory's socket still answers; when the socket recorded in the directory's
+`daemon.json` still answers (a different spelling of the path, or a daemon an older
+version opened under `TMPDIR`), with that daemon's pid in the message; or when
+`.tmp/auto-review-pr-dashboard/` belongs to another user. Only the first can simply
+`--resume`. The socket stays out of `TMPDIR` because shells can disagree on it, and
+macOS's is long enough to push a socket path past the 104-byte limit.
+
+`--kill` and `--kill-all` send the daemon SIGTERM, which stops it the same way `q` does,
+then wait up to `STOP_TIMEOUT_SEC` (15s, in `daemon.py`). A daemon caught mid shift change
+hands over to a successor, and that one is stopped too. A daemon that hasn't exited by
+then shows as `still stopping`; that, or a named directory without a daemon, exits 1.
 
 When the TUI attaches, it first does a handshake, a quick check that both sides belong
 together: the daemon compares the protocol version, run id, and cwd, and accepts only if

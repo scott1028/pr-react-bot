@@ -16,7 +16,6 @@ import signal
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import uuid
@@ -31,11 +30,16 @@ from .store import DEFAULT_BASE_DIR, Store
 
 PROTOCOL_VERSION = 1
 STARTUP_TIMEOUT_SEC = 5
+# A stopping daemon gives its agents TERMINATE_GRACE_SEC, then shuts itself down.
+STOP_TIMEOUT_SEC = TERMINATE_GRACE_SEC + 10
 RUNTIME_FILE_NAME = "daemon.json"
 DAEMON_MODULE = "pr_review_bot.daemon"
 PROC_DIR = Path("/proc")
 DAEMON_LOG_FILE_NAME = "daemon.log"
 MAX_CLIENT_BUFFER_BYTES = 1024 * 1024
+# Not gettempdir(): TMPDIR can differ between shells, which would give one
+# directory two daemons, and macOS's long TMPDIR overflows AF_UNIX's 104 bytes.
+RUNTIME_ROOT = Path("/tmp")
 
 
 class SessionError(RuntimeError):
@@ -87,9 +91,7 @@ def get_socket_path(cwd: Path | str) -> Path:
     resolved_cwd = str(Path(cwd).resolve())
     cwd_hash = hashlib.sha256(resolved_cwd.encode("utf-8")).hexdigest()[:20]
     # Reuse the socket and startup lock across the app rename.
-    runtime_dir = (
-        Path(tempfile.gettempdir()) / f"auto-review-pr-dashboard-{os.getuid()}"
-    )
+    runtime_dir = RUNTIME_ROOT / f"auto-review-pr-dashboard-{os.getuid()}"
     return runtime_dir / f"{cwd_hash}.sock"
 
 
@@ -151,17 +153,53 @@ def get_resume_metadata(store: Store) -> RuntimeMetadata:
     return metadata
 
 
-def get_live_workspaces() -> list[RuntimeMetadata]:
-    """Working directories whose background daemon is still attachable.
+def get_start_error(store: Store, socket_path: Path) -> str:
+    """Why a new daemon must not start in this working directory, or "" when it may.
+
+    daemon.json lives in the directory itself, so it also catches a daemon that
+    serves this directory on another socket path, which a different runtime root
+    or a path alias would give it. Sockets are per user but the records are per
+    directory, so a directory holds one user's runs only.
+    """
+    try:
+        owner_uid = store.base_dir.stat().st_uid
+    except FileNotFoundError:
+        owner_uid = os.getuid()
+    if owner_uid != os.getuid():
+        return (
+            f"{store.base_dir.resolve()} belongs to uid {owner_uid}; only one user "
+            "can run pr-review-bot in a working directory"
+        )
+    if _get_is_socket_live(socket_path):
+        return (
+            "a daemon is already running in this working directory; "
+            "use pr-review-bot --resume"
+        )
+    leftover = load_runtime_metadata(store)
+    if (
+        leftover is not None
+        and leftover.socket_path != str(socket_path)
+        and _get_is_socket_live(Path(leftover.socket_path))
+    ):
+        return (
+            f"a daemon (pid {leftover.pid}) is already running in this working "
+            f"directory on {leftover.socket_path}; stop it before starting a new run"
+        )
+    return ""
+
+
+def get_daemon_processes() -> list[tuple[int, Path]]:
+    """(pid, cwd) of every daemon process this user runs, read from /proc.
 
     There is no cross-directory index - the socket file name is a one-way hash
     of the cwd. The daemons are the registry instead: each one chdir's into its
-    working directory, so /proc/<pid>/cwd maps back, and that directory's
-    daemon.json has to pass the same checks --resume would run there.
+    working directory, so /proc/<pid>/cwd maps back.
     """
-    workspaces: list[RuntimeMetadata] = []
+    processes: list[tuple[int, Path]] = []
     for entry in PROC_DIR.glob("[0-9]*"):
         try:
+            if entry.stat().st_uid != os.getuid():
+                continue
             argv = (entry / "cmdline").read_bytes().decode("utf-8").rstrip("\0")
             if argv.split("\0")[-2:] not in (
                 ["-m", DAEMON_MODULE],
@@ -171,15 +209,52 @@ def get_live_workspaces() -> list[RuntimeMetadata]:
             cwd = (entry / "cwd").resolve()
         except (OSError, UnicodeDecodeError, ValueError):
             continue
+        processes.append((int(entry.name), cwd))
+    return processes
+
+
+def get_live_workspaces() -> list[RuntimeMetadata]:
+    """Working directories whose background daemon is still attachable.
+
+    Each daemon's directory has to hold a daemon.json that passes the same
+    checks --resume would run there.
+    """
+    workspaces: list[RuntimeMetadata] = []
+    for pid, cwd in get_daemon_processes():
         metadata = load_runtime_metadata(Store(cwd / DEFAULT_BASE_DIR))
         if (
             metadata is None
-            or metadata.pid != int(entry.name)
+            or metadata.pid != pid
             or get_resume_error(metadata, str(cwd))
         ):
             continue
         workspaces.append(metadata)
     return sorted(workspaces, key=lambda metadata: metadata.started_at)
+
+
+def stop_daemons(cwds: list[Path] | None) -> list[tuple[int, Path, bool]]:
+    """SIGTERM this user's daemons, every one or those in `cwds`, and wait.
+
+    SIGTERM runs the same stop as `q`. The scan repeats until none is left: a
+    daemon caught mid-recycle hands over to a successor that needs its own
+    SIGTERM. Returns (pid, cwd, is_stopped) for each daemon signalled.
+    """
+    signalled: dict[int, Path] = {}
+    deadline = time.monotonic() + STOP_TIMEOUT_SEC
+    while True:
+        alive_pids = set()
+        for pid, cwd in get_daemon_processes():
+            if cwds is not None and cwd not in cwds:
+                continue
+            alive_pids.add(pid)
+            if pid not in signalled:
+                with suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGTERM)
+                signalled[pid] = cwd
+        if not alive_pids or time.monotonic() >= deadline:
+            break
+        time.sleep(0.1)
+    return [(pid, cwd, pid not in alive_pids) for pid, cwd in signalled.items()]
 
 
 def start_daemon(
@@ -192,27 +267,26 @@ def start_daemon(
 
     with _take_start_lock(socket_path) as lock_file:
         _remove_stale_runtime_files(socket_path.parent)
-        return _start_daemon_locked(config, store, handoff)
+        return _start_daemon_locked(config, store, handoff, socket_path=socket_path)
 
 
 def _start_daemon_locked(
-    config: RunConfig, store: Store, handoff: dict | None
+    config: RunConfig, store: Store, handoff: dict | None, socket_path: Path
 ) -> RuntimeMetadata:
     """Start the daemon; the caller already holds this working directory's lock.
 
     A recycling daemon holds that lock and calls this directly: flock is per file
-    descriptor, so taking it again in the same process would deadlock.
+    descriptor, so taking it again in the same process would deadlock. It passes
+    the socket it served, so its successor takes over that exact path.
     """
+    # Before prepare(): another user's records would fail it with a bare EACCES.
+    error = get_start_error(store, socket_path)
+    if error:
+        raise SessionError(error)
+
     cwd = Path.cwd().resolve()
     base_dir = store.base_dir.resolve()
-    socket_path = get_socket_path(cwd)
     store.prepare()
-
-    if _get_is_socket_live(socket_path):
-        raise SessionError(
-            "a daemon is already running in this working directory; "
-            "use pr-review-bot --resume"
-        )
 
     # Nothing cleans up after a SIGKILL, an OOM or a crash: the agent outlives the
     # daemon in its own session, and its pid is only in the leftover daemon.json.

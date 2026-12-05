@@ -42,7 +42,8 @@ install:
 uninstall:
 	@if [ -z "$(FORCE)" ] && pgrep -u "$$(id -u)" -f -- "-m (pr_review_bot|auto_review_pr_dashboard)\.daemon$$" >/dev/null 2>&1; then \
 		echo "$(NAME): a daemon is still running - quit it with 'q' in the dashboard first"; \
-		echo "  ($(NAME) -l lists the working directories; or force with: make uninstall FORCE=1)"; \
+		echo "  ($(NAME) -l lists the working directories, $(NAME) --kill-all stops them all;"; \
+		echo "  or force with: make uninstall FORCE=1)"; \
 		exit 1; \
 	fi
 	-$(UV) tool uninstall $(NAME)

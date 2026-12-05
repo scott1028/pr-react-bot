@@ -58,7 +58,7 @@ PRs.
 ```bash
 pr-review-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
 pr-review-bot --resume
-pr-review-bot -l
+pr-review-bot -l | --kill <dir>... | --kill-all
   scope — at least one of --repo-url / --pr-url:
   --repo-url OWNER/REPO|URL  repos to search (repeatable; needs --author)
   --pr-url URL               review only this PR (repeatable; no --author needed)
@@ -71,6 +71,8 @@ pr-review-bot -l
   --parallel N        review at most N PRs at a time (default: 1)
   --dry-run           explore only, print the verdict table, review nothing
   -l, --list          list working dirs with a live daemon to resume
+  --kill DIR          stop the daemon of working dir DIR (repeatable; like q, but never asks)
+  --kill-all          stop every daemon you run (same)
   -h, --help          print the full help and examples
   -- ARGS...          pass ARGS to <ai_cli>: after built-in flags, before the prompt
 
@@ -94,7 +96,8 @@ When you start it, the tool spawns a daemon for your current working directory a
 attaches to it. To come back later, run `-r` (`--resume`) on its own from the same directory.
 The dashboard that was open quits and the new one takes over. If the daemon dies or the
 connection drops, the reason is printed on stderr once the dashboard closes, but the tool
-never restarts the daemon. `--dry-run` always runs in the foreground.
+never restarts the daemon. `--dry-run` always runs in the foreground. To review several
+sets of PRs at once, start one in each directory.
 
 ### Writing prompt.md
 
@@ -171,8 +174,9 @@ socket here), and the Service is the daemon that actually runs the reviews.
   the daemon first sends a full snapshot (the whole current state), then pushes a new one
   whenever something changes. A keypress becomes a `command` message sent over; it never
   calls the runner directly.
-- **One working directory, one daemon.** Starting a second one in the same directory is
-  refused. The two sides talk over the unix socket at
+- **One user, one working directory, one daemon.** Starting a second one is refused,
+  judged from the socket and the directory's `daemon.json` (`get_start_error` in
+  `daemon.py`). The socket always lives under `/tmp`, never `TMPDIR`:
   `/tmp/auto-review-pr-dashboard-<uid>/<cwd-hash>.sock`: local only, no port, no auth.
 
 ## Where files go
@@ -203,9 +207,9 @@ Between shift changes, `logs/` keeps only **the 10 most recent loop directories*
 
 - With `--parallel`, the agents share one working directory, so temp files with fixed
   names collide.
-- `-l` reads `/proc` for processes started as `-m pr_review_bot.daemon`
-  (`DAEMON_MODULE` in `daemon.py`), so it only works on Linux and only sees your own
-  user's daemons. The dashboard itself needs a TTY.
+- `-l`, `--kill`, and `--kill-all` read `/proc` for processes started as
+  `-m pr_review_bot.daemon` (`DAEMON_MODULE` in `daemon.py`), so they only work on Linux
+  and only see and stop your own user's daemons. The dashboard itself needs a TTY.
 - Usage limits are detected by matching the agent's error output, and the pattern list
   can't cover everything. When you see new wording, add it to `USAGE_LIMIT_PATTERNS` in
   `config.py`; the real safety net is the "two failures in a row" rule.
@@ -222,7 +226,7 @@ The details are in the [guide](docs/guide.en.md):
 - [When an agent hits a usage limit](docs/guide.en.md#when-an-agent-hits-a-usage-limit):
   detection, how long it waits, when it gives up
 - [Shift changes and the socket](docs/guide.en.md#shift-changes-and-the-socket): startup
-  queueing, the handshake, the handoff
+  checks and queueing, the handshake, the handoff, `--kill`
 - [Limits and edge cases](docs/guide.en.md#limits-and-edge-cases): a daemon that dies, log
   panel limits
 - [Tests and releases](docs/guide.en.md#tests-and-releases): test commands and the release

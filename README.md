@@ -50,7 +50,7 @@ make install
 ```bash
 pr-review-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
 pr-review-bot --resume
-pr-review-bot -l
+pr-review-bot -l | --kill <dir>... | --kill-all
   scope — 至少要有 --repo-url / --pr-url 之一:
   --repo-url OWNER/REPO|URL  要搜尋的 repo(可重複;需搭配 --author)
   --pr-url URL               只審這個 PR(可重複;不需要 --author)
@@ -63,6 +63,8 @@ pr-review-bot -l
   --parallel N        同時最多審 N 個 PR(預設:1)
   --dry-run           只探索、印判決表,不審任何 PR
   -l, --list          列出有活著 daemon 可續的工作目錄
+  --kill DIR          停掉 DIR 這個工作目錄的 daemon(可重複;跟按 q 一樣,但不會先問)
+  --kill-all          停掉你所有的 daemon(同上)
   -h, --help          印出完整說明和範例
   -- ARGS...          把 ARGS 塞給 <ai_cli>:內建 flag 之後、prompt 之前
 
@@ -83,7 +85,7 @@ pr-review-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 啟動後，工具會替你目前的工作目錄開一個 daemon，然後接上去。之後想接回來，
 就到同一個目錄單獨跑 `-r`（`--resume`），原本開著的 dashboard 會自己退出，由新的接手。daemon
 掛了或連線斷了，dashboard 關掉後會在 stderr 印出原因，但工具不會自己重開 daemon。
-`--dry-run` 則一律在前台跑。
+`--dry-run` 則一律在前台跑。想同時審好幾組 PR，就到不同目錄各啟動一次。
 
 ### prompt.md 怎麼寫
 
@@ -150,9 +152,9 @@ dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 
 - **兩邊只靠 socket 溝通，所以 TUI 不用記任何狀態。** 每次接上，daemon 會先送一份完整的
   snapshot（當下的所有狀態），之後狀態一變就再推一份。你按下的鍵會變成一則 `command`
   訊息送過去，不會直接呼叫 runner。
-- **一個工作目錄只有一個 daemon。** 同一個目錄啟動第二次，它會直接拒絕。兩邊用
-  `/tmp/auto-review-pr-dashboard-<uid>/<cwd-hash>.sock` 這個 unix socket 溝通，只在本機，
-  不開 port，也沒有認證。
+- **一個使用者、一個工作目錄，只有一個 daemon。** 再啟動會被拒絕，看的是 socket 和目錄裡的
+  `daemon.json`（`daemon.py` 的 `get_start_error`）。socket 固定在 `/tmp`、不看 `TMPDIR`：
+  `/tmp/auto-review-pr-dashboard-<uid>/<cwd-hash>.sock`，只在本機，不開 port，也沒有認證。
 
 ## 檔案存在哪裡
 
@@ -179,9 +181,9 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 
 - `--parallel` 開多個 agent 時，它們共用同一個工作目錄；如果都用固定檔名的暫存檔，
   就會撞在一起。
-- `-l` 是讀 `/proc`，找以 `-m pr_review_bot.daemon`（`daemon.py` 的
-  `DAEMON_MODULE`）啟動的 daemon，所以只支援 Linux，也只看得到你自己這個使用者的
-  daemon。dashboard 本身則需要 TTY。
+- `-l`、`--kill`、`--kill-all` 都是讀 `/proc`，找以 `-m pr_review_bot.daemon`（`daemon.py`
+  的 `DAEMON_MODULE`）啟動的 daemon，所以只支援 Linux，也只看得到、停得掉你自己這個使用者
+  的 daemon。dashboard 本身則需要 TTY。
 - 用量上限是靠比對 agent 的錯誤訊息來判斷的，這份樣式清單只能盡量涵蓋。看到新的措辭，
   就加進 `config.py` 的 `USAGE_LIMIT_PATTERNS`；真正的安全網是「連續失敗兩次」這條規則。
 
@@ -192,9 +194,7 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 - [名詞對照](docs/guide.md#名詞對照)：daemon、agent、marker 這些詞是什麼意思
 - [安裝做了哪些事](docs/guide.md#安裝做了哪些事)：shell function 的用途和所有 make 指令
 - [每一輪 loop 做什麼](docs/guide.md#每一輪-loop-做什麼)：怎麼找 PR、怎麼決定要不要審
-- [agent 撞到用量上限時](docs/guide.md#agent-撞到用量上限時)：怎麼偵測、等多久、
-  什麼時候放棄
-- [daemon 換班和 socket 的細節](docs/guide.md#daemon-換班和-socket-的細節)：啟動排隊、
-  handshake、換班流程
+- [agent 撞到用量上限時](docs/guide.md#agent-撞到用量上限時)：偵測方式、等多久、何時放棄
+- [daemon 換班和 socket 的細節](docs/guide.md#daemon-換班和-socket-的細節)：啟動檢查、換班
 - [限制和特殊情況](docs/guide.md#限制和特殊情況)：daemon 意外掛掉、log 面板的上限
 - [跑測試和發新版](docs/guide.md#跑測試和發新版)：測試指令和 release 流程

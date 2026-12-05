@@ -45,7 +45,7 @@ shell function 就是所謂的 wrapper，它會用 `BASH_FUNC_<name>%%` 把你�
 |---|---|
 | `make` | 跑 `uv sync`，只把依賴裝進本地的 `.venv` |
 | `make install` | 裝 CLI 和 shell wrapper。重裝（用這個或其他方式）前，先在 dashboard 按 `q` 停掉 daemon：還在跑的 daemon 是舊程式，下次換班會用新裝的檔案開接班的 daemon，對不上的話換班就會失敗，daemon 也跟著結束，原因寫在 `daemon.log` |
-| `make uninstall` | 移除上面兩樣，連 daemon 的 socket 目錄一起刪。daemon 還在跑的話它會拒絕，請先在 dashboard 按 `q`，或加 `FORCE=1` 強制執行。它不會動 `.tmp/auto-review-pr-dashboard/`；symlink 也只有在還指向這個 repo 時才刪 |
+| `make uninstall` | 移除上面兩樣，連 daemon 的 socket 目錄一起刪。daemon 還在跑的話它會拒絕，請先在 dashboard 按 `q` 或跑 `pr-review-bot --kill-all`，或加 `FORCE=1` 強制執行。它不會動 `.tmp/auto-review-pr-dashboard/`；symlink 也只有在還指向這個 repo 時才刪 |
 | `make test` | 在 uv 環境裡跑測試 |
 | `make clean` | 刪掉 `.venv`、`__pycache__` 和產生出來的 `requirements.txt` |
 | `make requirements` | 選用：從 `uv.lock` 產生版本鎖死的 `requirements.txt` |
@@ -117,6 +117,18 @@ cooldown 裡。幾種特殊情況：
 
 socket 所在的目錄權限是 `0700`。旁邊有一個 `.lock`，讓同時發生的啟動排隊；每次啟動、
 換班（recycle）、停止時，都會清掉沒人在用的 `.lock`/`.sock`。
+
+能不能啟動，在跑 `pr-discover` 的 preflight 之前就會先查，被拒絕就不用等探索跑完；拿到
+`.lock` 之後還會再查一次。這三種情況會拒絕：這個目錄的 socket 還連得上；目錄裡
+`daemon.json` 記的 socket 還連得上（例如換了路徑寫法，或舊版在 `TMPDIR` 開的 daemon），
+這時會印出它的 pid；`.tmp/auto-review-pr-dashboard/` 屬於別的使用者。只有第一種可以直接
+`--resume`。socket 不放 `TMPDIR`，是因為各個 shell 的 `TMPDIR` 可能不一樣，macOS 的
+`TMPDIR` 又長到會讓 socket 路徑超過 104 bytes 的上限。
+
+`--kill` 和 `--kill-all` 送 SIGTERM 給 daemon，停法跟按 `q` 一樣，然後最多等
+`STOP_TIMEOUT_SEC`（15 秒，在 `daemon.py`）。剛好碰上換班的話，接班的新 daemon 也會一起
+停掉。時間到還沒停的會標成 `still stopping`；有這種 daemon，或指定的目錄沒有 daemon，
+exit code 就是 1。
 
 TUI 接上時要先握手確認（handshake），daemon 會核對 protocol version、run id、cwd，
 三個都對才接受。client 收得太慢也是 daemon 負責處理：每秒一次的 tick 不附 snapshot，buffer
