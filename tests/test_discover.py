@@ -9,15 +9,15 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import discover
-from pr_review_bot.config import RunConfig
-from pr_review_bot.discover import (
+from pr_react_bot import discover
+from pr_react_bot.config import RunConfig
+from pr_react_bot.discover import (
     DiscoverError,
     discover_prs,
     get_discover_args,
     parse_discover_output,
 )
-from pr_review_bot.models import SkipReason
+from pr_react_bot.models import SkipReason
 
 URL_7 = "https://github.com/o/r/pull/7"
 
@@ -168,7 +168,7 @@ class TestParseDiscoverOutput(unittest.TestCase):
 class TestDiscoverPrs(unittest.TestCase):
     def run_with(self, process=None, side_effect=None):
         with patch(
-            "pr_review_bot.discover.subprocess.run",
+            "pr_react_bot.discover.subprocess.run",
             return_value=process,
             side_effect=side_effect,
         ) as mock_run:

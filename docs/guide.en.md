@@ -1,6 +1,6 @@
 [繁體中文](guide.md) | **English**
 
-# PR-Review-Bot guide
+# PR-React-Bot guide
 
 This guide covers the details the [README](../README.en.md) leaves out. For a first run,
 the README is enough; come back here when something goes wrong or you want to know why the
@@ -25,8 +25,8 @@ tool behaves a certain way.
 
 ## What install does
 
-`make install` first runs `uv tool install .`, which puts `pr-review-bot` on
-`PATH`. Then it leaves a symlink at `~/.bashrc.d/pr-review-bot` that defines a
+`make install` first runs `uv tool install .`, which puts `pr-react-bot` on
+`PATH`. Then it leaves a symlink at `~/.bashrc.d/pr-react-bot` that defines a
 shell function of the same name; a new shell is what loads it.
 
 Why the function? Your `ai_cli` may be a bash function rather than a binary. This shell
@@ -47,7 +47,7 @@ Every make target:
 |---|---|
 | `make` | runs `uv sync`: dependencies only, into the local `.venv` |
 | `make install` | installs the CLI and the shell wrapper. Before this or any other reinstall, press `q` in the dashboard to stop the daemon: a running daemon keeps its old code, its next shift change starts the successor from the newly installed files, and if the two don't fit, the shift change fails and the daemon ends, with the reason in `daemon.log` |
-| `make uninstall` | removes both, including the daemon socket directory. It refuses while the daemon is running, so press `q` in the dashboard or run `pr-review-bot --kill-all` first, or force it with `FORCE=1`. It leaves `.tmp/auto-review-pr-dashboard/` alone, and removes the symlink only if it still points at this repo |
+| `make uninstall` | removes both, including the daemon socket directory. It refuses while the daemon is running, so press `q` in the dashboard or run `pr-react-bot --kill-all` first, or force it with `FORCE=1`. It leaves `.tmp/auto-review-pr-dashboard/` alone, and removes the symlink only if it still points at this repo |
 | `make test` | runs the tests in the uv environment |
 | `make clean` | removes `.venv`, `__pycache__`, and the generated `requirements.txt` |
 | `make requirements` | optional: generates a pinned `requirements.txt` from `uv.lock` |
@@ -55,12 +55,57 @@ Every make target:
 To install `pr-discover` from source, use the pinned Git submodule at
 `references/pr-discover`. You need Python 3.10 or newer, uv, and the SSH host alias
 `github.com-scott1028` configured with access to the GitHub repo.
-Run these commands from the PR-Review-Bot repo root to put `pr-discover` on your `PATH`.
+Run these commands from the PR-React-Bot repo root to put `pr-discover` on your `PATH`.
 
 ```bash
 git submodule update --init -- references/pr-discover
 make -C references/pr-discover install
 ```
+
+## Upgrading from pr-review-bot
+
+This tool used to be PR-Review-Bot. It is now PR-React-Bot, and the command changed from
+`pr-review-bot` to `pr-react-bot`. The new version leaves no old command behind, so if you
+installed it before, switch over once with this section.
+
+| Item | Before | Now |
+|---|---|---|
+| Command | `pr-review-bot` | `pr-react-bot` |
+| Python module | `python3 -m pr_review_bot` | `python3 -m pr_react_bot` |
+| Shell wrapper | `~/.bashrc.d/pr-review-bot` | `~/.bashrc.d/pr-react-bot` |
+| Socket directory | `/tmp/auto-review-pr-dashboard-<uid>/` | `/tmp/pr-react-bot-<uid>/` |
+| Releases file names | `pr-review-bot-<version>-…` | `pr-react-bot-<version>-…` |
+| Records in the working directory | `.tmp/auto-review-pr-dashboard/` | unchanged; the new version keeps using them |
+
+Installed with `make install`? Run these in order in your old repo, before `git pull`:
+
+```bash
+pr-review-bot --kill-all   # stop the old daemons; before 0.3.0 there is no such flag, so press q in each dashboard
+make uninstall             # the old Makefile removes pr-review-bot and its wrapper
+git pull
+make install               # installs pr-react-bot; open a new shell afterwards
+```
+
+Already pulled? The old Makefile is gone, so remove the old install by hand:
+
+```bash
+make install                                  # installs pr-react-bot
+pr-react-bot --kill-all                       # it finds the old version's daemons too
+uv tool uninstall pr-review-bot
+rm -f ~/.bashrc.d/pr-review-bot
+rm -rf /tmp/auto-review-pr-dashboard-$(id -u)
+```
+
+Three things to remember:
+
+- The new version cannot attach to a daemon the old one started: `-l` does not list it,
+  `-r` answers `daemon metadata does not belong to this working directory`, and a new start in
+  that directory is refused with the old daemon's pid. Stop it with `pr-react-bot --kill <dir>`
+  or `--kill-all`, then start again.
+- Replace `pr-review-bot` with `pr-react-bot` in your own start scripts, cron lines, and tmux
+  setup.
+- Using a Releases binary? Download the new file starting with `pr-react-bot-` in place of the
+  old one. If you kept it as `~/.local/bin/pr-review-bot`, rename it to `pr-react-bot`.
 
 ## What each loop round does
 
@@ -171,7 +216,7 @@ and hands the loop state to its successor via stdin. The TUI waits for a new `ru
 ## Tests and releases
 
 ```bash
-make test                               # 249 tests, no network
+make test                               # 250 tests, no network
 python3 -m unittest discover -s tests   # same, without uv
 ```
 

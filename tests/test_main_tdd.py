@@ -8,8 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import __main__ as cli
-from pr_review_bot import daemon, runner
+from pr_react_bot import __main__ as cli
+from pr_react_bot import daemon, runner
 from tests.test_main import DRY_RUN, START, MainTestCase
 
 
@@ -54,7 +54,7 @@ class StartRefusalTest(MainTestCase):
                 code = "raised"
 
         self.assertEqual(code, 1)
-        self.assertIn("pr-review-bot: ", stderr.getvalue())
+        self.assertIn("pr-react-bot: ", stderr.getvalue())
         self.assertIn("Permission denied", stderr.getvalue())
 
 

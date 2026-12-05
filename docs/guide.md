@@ -1,6 +1,6 @@
 **繁體中文** | [English](guide.en.md)
 
-# PR-Review-Bot 使用指南
+# PR-React-Bot 使用指南
 
 這份指南補充 [README](../README.md) 沒寫的細節。第一次用的話，看 README 就夠了；遇到問題，
 或想知道某個行為背後的原因，再回來查這裡。
@@ -24,8 +24,8 @@
 
 ## 安裝做了哪些事
 
-`make install` 會先跑 `uv tool install .`，把 `pr-review-bot` 放上 `PATH`。
-接著在 `~/.bashrc.d/pr-review-bot` 放一個 symlink，裡面定義了一個同名的 shell
+`make install` 會先跑 `uv tool install .`，把 `pr-react-bot` 放上 `PATH`。
+接著在 `~/.bashrc.d/pr-react-bot` 放一個 symlink，裡面定義了一個同名的 shell
 function，要開新的 shell 才會載入它。
 
 為什麼需要這個 function？因為你的 `ai_cli` 可能是一個 bash function，而不是執行檔。這個
@@ -45,14 +45,14 @@ shell function 就是所謂的 wrapper，它會用 `BASH_FUNC_<name>%%` 把你�
 |---|---|
 | `make` | 跑 `uv sync`，只把依賴裝進本地的 `.venv` |
 | `make install` | 裝 CLI 和 shell wrapper。重裝（用這個或其他方式）前，先在 dashboard 按 `q` 停掉 daemon：還在跑的 daemon 是舊程式，下次換班會用新裝的檔案開接班的 daemon，對不上的話換班就會失敗，daemon 也跟著結束，原因寫在 `daemon.log` |
-| `make uninstall` | 移除上面兩樣，連 daemon 的 socket 目錄一起刪。daemon 還在跑的話它會拒絕，請先在 dashboard 按 `q` 或跑 `pr-review-bot --kill-all`，或加 `FORCE=1` 強制執行。它不會動 `.tmp/auto-review-pr-dashboard/`；symlink 也只有在還指向這個 repo 時才刪 |
+| `make uninstall` | 移除上面兩樣，連 daemon 的 socket 目錄一起刪。daemon 還在跑的話它會拒絕，請先在 dashboard 按 `q` 或跑 `pr-react-bot --kill-all`，或加 `FORCE=1` 強制執行。它不會動 `.tmp/auto-review-pr-dashboard/`；symlink 也只有在還指向這個 repo 時才刪 |
 | `make test` | 在 uv 環境裡跑測試 |
 | `make clean` | 刪掉 `.venv`、`__pycache__` 和產生出來的 `requirements.txt` |
 | `make requirements` | 選用：從 `uv.lock` 產生版本鎖死的 `requirements.txt` |
 
 從原始碼安裝 `pr-discover` 時，可以使用 `references/pr-discover` 裡鎖定版本的子模組。
 你需要 Python 3.10 以上、uv，以及能存取此 GitHub repo 的 SSH 別名 `github.com-scott1028`。
-在 PR-Review-Bot 的根目錄執行下列指令，裝完 `pr-discover` 就在 `PATH` 上了。
+在 PR-React-Bot 的根目錄執行下列指令，裝完 `pr-discover` 就在 `PATH` 上了。
 
 ```bash
 git submodule update --init -- references/pr-discover
@@ -60,6 +60,48 @@ make -C references/pr-discover install
 ```
 
 要在 Linux 遠端部署並設定開機自啟，請看 [Bot 設定指南](bot-setup.md)。
+
+## 從 pr-review-bot 升級
+
+這個工具以前叫 PR-Review-Bot，現在改名 PR-React-Bot，指令從 `pr-review-bot` 換成
+`pr-react-bot`。新版不會留下舊指令，所以以前裝過的話，要照這一節換一次。
+
+| 項目 | 以前 | 現在 |
+|---|---|---|
+| 指令 | `pr-review-bot` | `pr-react-bot` |
+| Python 模組 | `python3 -m pr_review_bot` | `python3 -m pr_react_bot` |
+| shell wrapper | `~/.bashrc.d/pr-review-bot` | `~/.bashrc.d/pr-react-bot` |
+| socket 目錄 | `/tmp/auto-review-pr-dashboard-<uid>/` | `/tmp/pr-react-bot-<uid>/` |
+| Releases 檔名 | `pr-review-bot-<version>-…` | `pr-react-bot-<version>-…` |
+| 工作目錄的紀錄 | `.tmp/auto-review-pr-dashboard/` | 不變，新版接著用 |
+
+用 `make install` 裝的，在還沒 `git pull` 的舊 repo 裡依序執行：
+
+```bash
+pr-review-bot --kill-all   # 停掉舊版的 daemon；0.3.0 之前沒有這個 flag，改到各個 dashboard 按 q
+make uninstall             # 舊的 Makefile 會移除 pr-review-bot 和它的 wrapper
+git pull
+make install               # 裝上 pr-react-bot，裝完開一個新的 shell
+```
+
+已經先 `git pull` 了？舊的 Makefile 不在了，就手動移除：
+
+```bash
+make install                                  # 裝上 pr-react-bot
+pr-react-bot --kill-all                       # 舊版開的 daemon 它也認得，一起停掉
+uv tool uninstall pr-review-bot
+rm -f ~/.bashrc.d/pr-review-bot
+rm -rf /tmp/auto-review-pr-dashboard-$(id -u)
+```
+
+三件事要記得：
+
+- 舊版開的 daemon，新版接不回去：`-l` 不會列出它，`-r` 會回
+  `daemon metadata does not belong to this working directory`，在同一個目錄啟動也會被擋，
+  訊息裡有舊 daemon 的 pid。用 `pr-react-bot --kill <dir>` 或 `--kill-all` 停掉再啟動就好。
+- 你自己的啟動腳本、cron、tmux 設定裡寫的 `pr-review-bot`，要換成 `pr-react-bot`。
+- 用 Releases 打包版的話，下載 `pr-react-bot-` 開頭的新檔換掉舊檔；如果你把它放成
+  `~/.local/bin/pr-review-bot`，記得改名成 `pr-react-bot`。
 
 ## 每一輪 loop 做什麼
 
@@ -151,7 +193,7 @@ stdin 交給接班的新 daemon。TUI 會等 `daemon.json` 出現新的 `run_id`
 ## 跑測試和發新版
 
 ```bash
-make test                               # 249 個測試,不連網
+make test                               # 250 個測試,不連網
 python3 -m unittest discover -s tests   # 同上,不用 uv
 ```
 

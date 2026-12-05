@@ -1,6 +1,6 @@
 [繁體中文](README.md) | **English**
 
-# <img src="docs/icon.png" width="40" alt="" /> PR-Review-Bot
+# <img src="docs/icon.png" width="40" alt="" /> PR-React-Bot
 
 ![Mascot: a mint-teal mechanical robot agent with a magnifying glass](docs/mascot.png)
 
@@ -37,11 +37,12 @@ make install
 
 Open a new shell afterwards and you're ready. What `make install` actually does, and the
 other make targets, are in the guide under
-[What install does](docs/guide.en.md#what-install-does).
+[What install does](docs/guide.en.md#what-install-does). Installed `pr-review-bot` before?
+Swap it out first with [Upgrading from pr-review-bot](docs/guide.en.md#upgrading-from-pr-review-bot).
 
 No uv? Run `pip install .`, then start the tool with
-`python3 -m pr_review_bot`. Don't want Python at all?
-[Releases](https://github.com/scott1028/pr-review-bot/releases) has prebuilt
+`python3 -m pr_react_bot`. Don't want Python at all?
+[Releases](https://github.com/scott1028/pr-react-bot/releases) has prebuilt
 binaries:
 
 - Linux: an AppImage, for both `x86_64` and `aarch64`. If your system has no FUSE (the
@@ -56,9 +57,9 @@ There's one rule to remember: the prompt decides *how* to review, the flags deci
 PRs.
 
 ```bash
-pr-review-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
-pr-review-bot --resume
-pr-review-bot -l | --kill <dir>... | --kill-all
+pr-react-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
+pr-react-bot --resume
+pr-react-bot -l | --kill <dir>... | --kill-all
   scope — at least one of --repo-url / --pr-url:
   --repo-url OWNER/REPO|URL  repos to search (repeatable; needs --author)
   --pr-url URL               review only this PR (repeatable; no --author needed)
@@ -76,9 +77,9 @@ pr-review-bot -l | --kill <dir>... | --kill-all
   -h, --help          print the full help and examples
   -- ARGS...          pass ARGS to <ai_cli>: after built-in flags, before the prompt
 
-pr-review-bot codex --repo-url owner/repo --author <login> --dry-run
-pr-review-bot claude --pr-url https://github.com/owner/repo/pull/<n>
-pr-review-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
+pr-react-bot codex --repo-url owner/repo --author <login> --dry-run
+pr-react-bot claude --pr-url https://github.com/owner/repo/pull/<n>
+pr-react-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 ```
 
 Scope comes only from the flags; the tool never guesses it from the prompt text. So a
@@ -177,7 +178,7 @@ socket here), and the Service is the daemon that actually runs the reviews.
 - **One user, one working directory, one daemon.** Starting a second one is refused,
   judged from the socket and the directory's `daemon.json` (`get_start_error` in
   `daemon.py`). The socket always lives under `/tmp`, never `TMPDIR`:
-  `/tmp/auto-review-pr-dashboard-<uid>/<cwd-hash>.sock`: local only, no port, no auth.
+  `/tmp/pr-react-bot-<uid>/<cwd-hash>.sock`: local only, no port, no auth.
 
 ## Where files go
 
@@ -208,7 +209,7 @@ Between shift changes, `logs/` keeps only **the 10 most recent loop directories*
 - With `--parallel`, the agents share one working directory, so temp files with fixed
   names collide.
 - `-l`, `--kill`, and `--kill-all` read `/proc` for processes started as
-  `-m pr_review_bot.daemon` (`DAEMON_MODULE` in `daemon.py`), so they only work on Linux
+  `-m pr_react_bot.daemon` (`DAEMON_MODULE` in `daemon.py`), so they only work on Linux
   and only see and stop your own user's daemons. The dashboard itself needs a TTY.
 - Usage limits are detected by matching the agent's error output, and the pattern list
   can't cover everything. When you see new wording, add it to `USAGE_LIMIT_PATTERNS` in
@@ -221,6 +222,8 @@ The details are in the [guide](docs/guide.en.md):
 - [Glossary](docs/guide.en.md#glossary): what daemon, agent, and marker mean here
 - [What install does](docs/guide.en.md#what-install-does): why there's a shell function,
   plus every make target
+- [Upgrading from pr-review-bot](docs/guide.en.md#upgrading-from-pr-review-bot): which names
+  changed and how to replace the old install
 - [What each loop round does](docs/guide.en.md#what-each-loop-round-does): how PRs are
   found and how the tool decides whether to review one
 - [When an agent hits a usage limit](docs/guide.en.md#when-an-agent-hits-a-usage-limit):

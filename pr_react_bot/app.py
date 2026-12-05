@@ -401,7 +401,7 @@ class ConfirmQuitScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
-class AutoReviewPrDashboardApp(App):
+class PrReactBotApp(App):
     CSS = """
     Dashboard {
         height: auto;
@@ -459,7 +459,7 @@ class AutoReviewPrDashboardApp(App):
         Binding("q", "quit_app", "stop & quit"),
     ]
 
-    TITLE = "PR-Review-Bot"
+    TITLE = "PR-React-Bot"
     paused = reactive(False, bindings=True)
 
     def __init__(

@@ -14,11 +14,11 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import __main__ as cli
-from pr_review_bot import daemon
-from pr_review_bot.config import RunConfig
-from pr_review_bot.daemon import get_runtime_path, start_daemon
-from pr_review_bot.store import Store
+from pr_react_bot import __main__ as cli
+from pr_react_bot import daemon
+from pr_react_bot.config import RunConfig
+from pr_react_bot.daemon import get_runtime_path, start_daemon
+from pr_react_bot.store import Store
 from tests import runtime_isolation
 
 

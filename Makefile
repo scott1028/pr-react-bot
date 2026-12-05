@@ -3,11 +3,11 @@ SHELL := /bin/bash
 UV ?= uv
 PYTHON ?= python3
 
-NAME         := pr-review-bot
+NAME         := pr-react-bot
 WRAPPER_SRC  := $(CURDIR)/scripts/$(NAME).bash
 BASHRC_D     := $(HOME)/.bashrc.d
 WRAPPER_LINK := $(BASHRC_D)/$(NAME)
-SOCKET_DIR   := /tmp/auto-review-pr-dashboard-$(shell id -u)
+SOCKET_DIR   := /tmp/pr-react-bot-$(shell id -u)
 
 .DEFAULT_GOAL := deps
 .PHONY: deps install uninstall test clean requirements
@@ -40,7 +40,7 @@ install:
 # Reverses install. Refuses while a daemon is still running, since removing the
 # socket directory would orphan it.
 uninstall:
-	@if [ -z "$(FORCE)" ] && pgrep -u "$$(id -u)" -f -- "-m (pr_review_bot|auto_review_pr_dashboard)\.daemon$$" >/dev/null 2>&1; then \
+	@if [ -z "$(FORCE)" ] && pgrep -u "$$(id -u)" -f -- "-m (pr_react_bot|pr_review_bot|auto_review_pr_dashboard)\.daemon$$" >/dev/null 2>&1; then \
 		echo "$(NAME): a daemon is still running - quit it with 'q' in the dashboard first"; \
 		echo "  ($(NAME) -l lists the working directories, $(NAME) --kill-all stops them all;"; \
 		echo "  or force with: make uninstall FORCE=1)"; \

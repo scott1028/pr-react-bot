@@ -14,21 +14,21 @@ from textual.widgets import Footer, RichLog, Static
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import app as app_module
-from pr_review_bot import runner as runner_module
-from pr_review_bot.app import (
+from pr_react_bot import app as app_module
+from pr_react_bot import runner as runner_module
+from pr_react_bot.app import (
     MAX_BUFFERED_LOG_LINES,
     STATE_STYLE,
     VERDICT_STYLE,
-    AutoReviewPrDashboardApp,
+    PrReactBotApp,
     ConfirmQuitScreen,
     Dashboard,
     DetailScreen,
     PrTable,
     get_cells_signature,
 )
-from pr_review_bot.config import RunConfig
-from pr_review_bot.models import (
+from pr_react_bot.config import RunConfig
+from pr_react_bot.models import (
     Classification,
     LoopRecord,
     PostedComment,
@@ -38,13 +38,13 @@ from pr_review_bot.models import (
     SkipReason,
     Verdict,
 )
-from pr_review_bot.daemon import (
+from pr_react_bot.daemon import (
     PROTOCOL_VERSION,
     RuntimeMetadata,
     SessionError,
     get_socket_path,
 )
-from pr_review_bot.store import Store
+from pr_react_bot.store import Store
 
 
 def make_item(number, repo="o/r", state=PrState.QUEUED, verdict=Verdict.FULL, title=None):
@@ -118,7 +118,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.config = RunConfig("codex-personal", "review", ["o/r"], ["me"], ["me"])
-        self.app = AutoReviewPrDashboardApp(self.config, store=Store(Path(self.tmp.name)))
+        self.app = PrReactBotApp(self.config, store=Store(Path(self.tmp.name)))
         self.runner_patch = patch.object(
             runner_module.LoopRunner, "run_forever", new=noop_forever
         )
@@ -353,7 +353,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_background_exits_only_the_remote_dashboard(self):
         session = FakeSession(self.config)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -367,7 +367,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_quit_sends_stop_before_exiting_remote_dashboard(self):
         session = FakeSession(self.config)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -436,7 +436,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
     async def test_remote_snapshot_clears_log_buffer_for_a_new_loop(self):
         first_record = LoopRecord(1, time.time(), items=[make_item(12)])
         session = FakeSession(self.config, first_record)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -453,7 +453,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app._log_buffer, {})
 
     async def test_recycling_reattaches_to_the_new_daemon_without_exiting(self):
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config,
             store=Store(Path(self.tmp.name)),
             session=FakeSession(self.config, run_id="old-run"),
@@ -487,7 +487,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(app.return_value)
 
     async def test_a_fatal_error_mid_recycle_lets_reattach_have_the_say(self):
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config,
             store=Store(Path(self.tmp.name)),
             session=FakeSession(self.config, run_id="old-run"),
@@ -528,7 +528,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(app.return_value)
 
     async def test_disconnected_without_recycling_still_exits(self):
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config,
             store=Store(Path(self.tmp.name)),
             session=FakeSession(self.config),
@@ -544,7 +544,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(app.return_value, "disconnected")
 
     async def test_reattach_gives_up_when_no_new_daemon_becomes_attachable(self):
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config,
             store=Store(Path(self.tmp.name)),
             session=FakeSession(self.config),
@@ -568,7 +568,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_status_line_counts_the_cleanups_the_daemon_has_done(self):
         session = FakeSession(self.config)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -591,7 +591,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_remote_tick_keeps_a_paused_countdown_from_hitting_zero(self):
         session = FakeSession(self.config)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -619,7 +619,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_remote_tick_keeps_a_paused_cooldown_from_hitting_zero(self):
         session = FakeSession(self.config)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -647,7 +647,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_remote_snapshot_switches_a_pinned_log_panel(self):
         session = FakeSession(self.config)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -672,7 +672,7 @@ class AppCoreTest(unittest.IsolatedAsyncioTestCase):
     async def test_remote_snapshot_clears_the_panel_for_a_repeated_pr_key(self):
         loop_one = LoopRecord(index=1, started_at=0.0, items=[make_item(12)])
         session = FakeSession(self.config, record=loop_one)
-        app = AutoReviewPrDashboardApp(
+        app = PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -775,7 +775,7 @@ class DashboardAppTest(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(runner_patch.stop)
 
     def make_app(self, session=None):
-        return AutoReviewPrDashboardApp(
+        return PrReactBotApp(
             self.config, store=Store(Path(self.tmp.name)), session=session
         )
 
@@ -1036,7 +1036,7 @@ class PrTableRefreshTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.config = RunConfig("codex-personal", "review", ["o/r"], ["me"], ["me"])
-        self.app = AutoReviewPrDashboardApp(self.config, store=Store(Path(self.tmp.name)))
+        self.app = PrReactBotApp(self.config, store=Store(Path(self.tmp.name)))
         self.runner_patch = patch.object(
             runner_module.LoopRunner, "run_forever", new=noop_forever
         )

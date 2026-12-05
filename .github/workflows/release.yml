@@ -81,7 +81,7 @@ jobs:
       - run: uv build --wheel
       - name: Prepare recipe
         run: |
-          recipe="$RUNNER_TEMP/pr-review-bot"
+          recipe="$RUNNER_TEMP/pr-react-bot"
           cp -r packaging/appimage "$recipe"
           realpath dist/*.whl > "$recipe/requirements.txt"
           # Pins the bundled dependencies to uv.lock. A constraints file, because python-appimage
@@ -132,9 +132,9 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           uvx --from python-appimage==1.4.6 python-appimage build app \
-            -b "$RUNNER_TEMP"/base/*.AppImage "$RUNNER_TEMP/pr-review-bot"
-          appimage="pr-review-bot-${RELEASE_TAG#v}-$(uname -m).AppImage"
-          mv "PR-Review-Bot-$(uname -m).AppImage" "$appimage"
+            -b "$RUNNER_TEMP"/base/*.AppImage "$RUNNER_TEMP/pr-react-bot"
+          appimage="pr-react-bot-${RELEASE_TAG#v}-$(uname -m).AppImage"
+          mv "PR-React-Bot-$(uname -m).AppImage" "$appimage"
           echo "APPIMAGE=$appimage" >> "$GITHUB_ENV"
       - name: Smoke test
         env:
@@ -180,17 +180,17 @@ jobs:
           # Relocatable launcher: the bundled standalone python lives next to bin/.
           printf '%s\n' '#!/bin/sh' \
             'DIR=$(cd "$(dirname "$0")/.." && pwd)' \
-            'exec "$DIR/python/bin/python3" -I -m pr_review_bot "$@"' \
-            > bundle/bin/pr-review-bot
-          chmod +x bundle/bin/pr-review-bot
+            'exec "$DIR/python/bin/python3" -I -m pr_react_bot "$@"' \
+            > bundle/bin/pr-react-bot
+          chmod +x bundle/bin/pr-react-bot
           mv python bundle/python
-          tar czf "pr-review-bot-${RELEASE_TAG#v}-macos-${{ matrix.arch }}.tar.gz" -C bundle .
+          tar czf "pr-react-bot-${RELEASE_TAG#v}-macos-${{ matrix.arch }}.tar.gz" -C bundle .
       - name: Smoke test
-        run: ./bundle/bin/pr-review-bot --help
+        run: ./bundle/bin/pr-react-bot --help
       - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
-          path: pr-review-bot-*.tar.gz
+          path: pr-react-bot-*.tar.gz
           if-no-files-found: error
 
   release:

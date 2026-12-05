@@ -13,16 +13,16 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import daemon, server
-from pr_review_bot.config import RunConfig
-from pr_review_bot.daemon import (
+from pr_react_bot import daemon, server
+from pr_react_bot.config import RunConfig
+from pr_react_bot.daemon import (
     SessionError,
     get_socket_path,
     load_runtime_metadata,
     start_daemon,
 )
-from pr_review_bot.server import SessionServer
-from pr_review_bot.store import Store
+from pr_react_bot.server import SessionServer
+from pr_react_bot.store import Store
 from tests import runtime_isolation
 
 # A real macOS TMPDIR: /var/folders/<2>/<30>/T

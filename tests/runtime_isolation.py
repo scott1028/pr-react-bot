@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import daemon
-from pr_review_bot.daemon import get_socket_path
+from pr_react_bot import daemon
+from pr_react_bot.daemon import get_socket_path
 
 ISOLATED_TEMP_DIR = ""
 _previous_tempdir = None
@@ -53,7 +53,7 @@ class RuntimeDirIsolationTestCase(unittest.TestCase):
         runtime_dir = get_socket_path(Path.cwd()).parent
         self.assertEqual(
             runtime_dir,
-            Path(ISOLATED_TEMP_DIR) / f"auto-review-pr-dashboard-{os.getuid()}",
+            Path(ISOLATED_TEMP_DIR) / f"pr-react-bot-{os.getuid()}",
         )
 
 

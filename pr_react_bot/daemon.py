@@ -33,7 +33,7 @@ STARTUP_TIMEOUT_SEC = 5
 # A stopping daemon gives its agents TERMINATE_GRACE_SEC, then shuts itself down.
 STOP_TIMEOUT_SEC = TERMINATE_GRACE_SEC + 10
 RUNTIME_FILE_NAME = "daemon.json"
-DAEMON_MODULE = "pr_review_bot.daemon"
+DAEMON_MODULE = "pr_react_bot.daemon"
 PROC_DIR = Path("/proc")
 DAEMON_LOG_FILE_NAME = "daemon.log"
 MAX_CLIENT_BUFFER_BYTES = 1024 * 1024
@@ -90,8 +90,7 @@ class RuntimeMetadata:
 def get_socket_path(cwd: Path | str) -> Path:
     resolved_cwd = str(Path(cwd).resolve())
     cwd_hash = hashlib.sha256(resolved_cwd.encode("utf-8")).hexdigest()[:20]
-    # Reuse the socket and startup lock across the app rename.
-    runtime_dir = RUNTIME_ROOT / f"auto-review-pr-dashboard-{os.getuid()}"
+    runtime_dir = RUNTIME_ROOT / f"pr-react-bot-{os.getuid()}"
     return runtime_dir / f"{cwd_hash}.sock"
 
 
@@ -168,12 +167,12 @@ def get_start_error(store: Store, socket_path: Path) -> str:
     if owner_uid != os.getuid():
         return (
             f"{store.base_dir.resolve()} belongs to uid {owner_uid}; only one user "
-            "can run pr-review-bot in a working directory"
+            "can run pr-react-bot in a working directory"
         )
     if _get_is_socket_live(socket_path):
         return (
             "a daemon is already running in this working directory; "
-            "use pr-review-bot --resume"
+            "use pr-react-bot --resume"
         )
     leftover = load_runtime_metadata(store)
     if (
@@ -203,6 +202,8 @@ def get_daemon_processes() -> list[tuple[int, Path]]:
             argv = (entry / "cmdline").read_bytes().decode("utf-8").rstrip("\0")
             if argv.split("\0")[-2:] not in (
                 ["-m", DAEMON_MODULE],
+                # Daemons started under the app's earlier names.
+                ["-m", "pr_review_bot.daemon"],
                 ["-m", "auto_review_pr_dashboard.daemon"],
             ):
                 continue
@@ -335,7 +336,7 @@ def _start_daemon_locked(
                 process.stdin.write(payload.encode("utf-8"))
             threading.Thread(
                 target=process.wait,
-                name="pr-review-bot-daemon-wait",
+                name="pr-react-bot-daemon-wait",
                 daemon=True,
             ).start()
         except OSError as error:
@@ -530,5 +531,5 @@ if __name__ == "__main__":
         # out of argv, then closes the pipe.
         sys.exit(_run_daemon(sys.stdin.read()))
     except SessionError as error:
-        print(f"pr-review-bot: {error}", file=sys.stderr)
+        print(f"pr-react-bot: {error}", file=sys.stderr)
         sys.exit(1)

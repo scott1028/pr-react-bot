@@ -8,13 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot.__main__ import (
+from pr_react_bot.__main__ import (
     PromptError,
     get_parser,
     get_prompt,
     parse_args,
 )
-from pr_review_bot.config import (
+from pr_react_bot.config import (
     AI_CLI_FLAGS,
     SUPPORTED_AI_CLIS,
     RunConfig,
@@ -38,19 +38,19 @@ class ConfigParityTest(unittest.TestCase):
     def test_help_has_generic_usage_examples(self):
         help_text = get_parser().format_help()
         examples = (
-            "pr-review-bot codex --repo-url "
+            "pr-react-bot codex --repo-url "
             "https://github.com/owner/repo --author <author-username> --dry-run",
-            "pr-review-bot codex --repo-url "
+            "pr-react-bot codex --repo-url "
             "https://github.com/<owner>/<repo1> --repo-url "
             "https://github.com/<owner>/<repo2> --author <author-username> "
             "--reviewer <reviewer-username>",
-            "pr-review-bot codex --pr-url "
+            "pr-react-bot codex --pr-url "
             "https://github.com/<owner>/<repo>/pull/<pr-number>",
-            "pr-review-bot codex --pr-url "
+            "pr-react-bot codex --pr-url "
             "https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo",
-            "pr-review-bot -r",
-            "pr-review-bot --resume",
-            "pr-review-bot -l",
+            "pr-react-bot -r",
+            "pr-react-bot --resume",
+            "pr-react-bot -l",
         )
         for example in examples:
             self.assertIn(example, help_text)
@@ -175,7 +175,7 @@ class ConfigParityTest(unittest.TestCase):
             "https://github.com/o/r/pull/7",
         )[-1]
         self.assertTrue(prompt.startswith(prompt_file_content))
-        self.assertIn("[pr-review-bot scope]", prompt)
+        self.assertIn("[pr-react-bot scope]", prompt)
 
     def test_prompt_file_makes_positional_prompt_optional(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

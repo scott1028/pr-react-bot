@@ -17,19 +17,19 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import daemon, server
-from pr_review_bot.client import SessionClient
-from pr_review_bot.config import RunConfig
-from pr_review_bot.daemon import (
+from pr_react_bot import daemon, server
+from pr_react_bot.client import SessionClient
+from pr_react_bot.config import RunConfig
+from pr_react_bot.daemon import (
     PROTOCOL_VERSION,
     RuntimeMetadata,
     get_runtime_path,
     load_runtime_metadata,
 )
-from pr_review_bot.models import LoopRecord, PrItem
-from pr_review_bot.runner import LoopRunner
-from pr_review_bot.server import RECYCLE_EVERY_LOOPS, SessionServer
-from pr_review_bot.store import Store
+from pr_react_bot.models import LoopRecord, PrItem
+from pr_react_bot.runner import LoopRunner
+from pr_react_bot.server import RECYCLE_EVERY_LOOPS, SessionServer
+from pr_react_bot.store import Store
 from tests import runtime_isolation
 from tests.runtime_isolation import kill_agent
 
@@ -471,7 +471,7 @@ class SessionServerTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(get_runtime_path(self.store).exists())
 
     async def test_recycle_wipes_tmp_and_hands_the_loop_to_a_new_daemon(self):
-        base_dir = self.socket_path.parent / ".tmp" / "pr-review-bot"
+        base_dir = self.socket_path.parent / ".tmp" / "pr-react-bot"
         store = Store(base_dir)
         store.prepare()
         other_tool_file = base_dir.parent / "other-tool.md"

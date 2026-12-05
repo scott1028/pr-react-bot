@@ -14,21 +14,21 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pr_review_bot import gate, runner
-from pr_review_bot.config import RunConfig
-from pr_review_bot.discover import (
+from pr_react_bot import gate, runner
+from pr_react_bot.config import RunConfig
+from pr_react_bot.discover import (
     DiscoveredPr,
     DiscoverError,
     parse_discover_output,
 )
-from pr_review_bot.models import (
+from pr_react_bot.models import (
     LoopRecord,
     PrItem,
     PrState,
     SkipReason,
     Verdict,
 )
-from pr_review_bot.store import Store
+from pr_react_bot.store import Store
 
 HEAD = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
 OLD_HEAD = "9999999999999999999999999999999999999999"

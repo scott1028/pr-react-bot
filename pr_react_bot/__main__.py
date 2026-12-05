@@ -1,4 +1,4 @@
-"""CLI entry point: `python3 -m pr_review_bot <ai_cli> [<prompt>] [options]`."""
+"""CLI entry point: `python3 -m pr_react_bot <ai_cli> [<prompt>] [options]`."""
 
 from __future__ import annotations
 
@@ -32,16 +32,16 @@ ai_cli arguments:
   and before the prompt.
 
 examples:
-  pr-review-bot codex --repo-url https://github.com/owner/repo --author <author-username> --dry-run
-  pr-review-bot codex --repo-url https://github.com/<owner>/<repo1> --repo-url https://github.com/<owner>/<repo2> --author <author-username> --reviewer <reviewer-username>
-  pr-review-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
-  pr-review-bot claude --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
-  pr-review-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo
-  pr-review-bot -r
-  pr-review-bot --resume
-  pr-review-bot -l
-  pr-review-bot --kill <dir> --kill <dir>
-  pr-review-bot --kill-all
+  pr-react-bot codex --repo-url https://github.com/owner/repo --author <author-username> --dry-run
+  pr-react-bot codex --repo-url https://github.com/<owner>/<repo1> --repo-url https://github.com/<owner>/<repo2> --author <author-username> --reviewer <reviewer-username>
+  pr-react-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
+  pr-react-bot claude --pr-url https://github.com/<owner>/<repo>/pull/<pr-number>
+  pr-react-bot codex --pr-url https://github.com/<owner>/<repo>/pull/<pr-number> -- --yolo
+  pr-react-bot -r
+  pr-react-bot --resume
+  pr-react-bot -l
+  pr-react-bot --kill <dir> --kill <dir>
+  pr-react-bot --kill-all
 """
 
 # The exact argv of flags that must come alone, shared by parse_args and main so
@@ -61,7 +61,7 @@ class PromptError(RuntimeError):
 
 def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="pr-review-bot",
+        prog="pr-react-bot",
         description=(
             "Loop over open PRs and review each one with an AI CLI, one process per PR, "
             "with a dashboard showing progress, per-PR logs, and cancel / resume. Search scope "
@@ -334,7 +334,7 @@ def print_workspaces() -> int:
     print()
     print(
         f"{len(workspaces)} live daemon{'s' if len(workspaces) > 1 else ''} "
-        "\u2014 cd into one, then: pr-review-bot --resume"
+        "\u2014 cd into one, then: pr-react-bot --resume"
     )
     return 0
 
@@ -415,25 +415,25 @@ def main(argv: list[str] | None = None) -> int:
         SessionError,
         PermissionError,
     ) as error:
-        print(f"pr-review-bot: {error}", file=sys.stderr)
+        print(f"pr-react-bot: {error}", file=sys.stderr)
         return 1
 
-    from .app import AutoReviewPrDashboardApp
+    from .app import PrReactBotApp
 
-    app = AutoReviewPrDashboardApp(config, store=store, session=SessionClient(metadata))
+    app = PrReactBotApp(config, store=store, session=SessionClient(metadata))
     result = app.run()
     if result == "background":
         print(
-            "pr-review-bot: running in background; "
-            "resume with pr-review-bot --resume"
+            "pr-react-bot: running in background; "
+            "resume with pr-react-bot --resume"
         )
     elif result == "replaced":
         print(
-            "pr-review-bot: this dashboard was replaced by a newer --resume"
+            "pr-react-bot: this dashboard was replaced by a newer --resume"
         )
     elif result in ("connection-error", "disconnected"):
         # The app records why the connection died; only here can it be read.
-        print(f"pr-review-bot: {app.exit_message}", file=sys.stderr)
+        print(f"pr-react-bot: {app.exit_message}", file=sys.stderr)
         return 1
     return 0
 

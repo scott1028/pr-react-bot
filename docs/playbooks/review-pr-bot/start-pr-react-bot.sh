@@ -1,6 +1,6 @@
 #!/bin/bash
 # Start this working directory's PR review bot. Extra args pass through,
-# e.g. ./start-pr-review-bot.sh --dry-run
+# e.g. ./start-pr-react-bot.sh --dry-run
 set -e
 
 export PATH="$HOME/.local/bin:$PATH"
@@ -13,7 +13,7 @@ if [[ ! -s prompt.md ]]; then
 fi
 
 # TODO: replace the placeholder repos and GitHub logins with real ones.
-exec pr-review-bot codex \
+exec pr-react-bot codex \
   --repo-url owner/repo-a \
   --repo-url owner/repo-b \
   --author author-login-a \

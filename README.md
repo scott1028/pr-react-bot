@@ -1,6 +1,6 @@
 **繁體中文** | [English](README.en.md)
 
-# <img src="docs/icon.png" width="40" alt="" /> PR-Review-Bot
+# <img src="docs/icon.png" width="40" alt="" /> PR-React-Bot
 
 ![看板娘：薄荷青與橘色的機械人專員，舉著放大鏡，身邊飄著 PR 螢幕](docs/mascot.png)
 
@@ -32,11 +32,12 @@ make install
 ```
 
 裝完開一個新的 shell 就能用了。`make install` 實際做了哪些事、還有哪些 make 指令可以用，
-寫在 guide 的[安裝做了哪些事](docs/guide.md#安裝做了哪些事)。
+寫在 guide 的[安裝做了哪些事](docs/guide.md#安裝做了哪些事)。以前裝過 `pr-review-bot`
+的話，先照[從 pr-review-bot 升級](docs/guide.md#從-pr-review-bot-升級)換掉舊的。
 
-沒有 uv 的話，先 `pip install .`，再用 `python3 -m pr_review_bot` 跑。連 Python
+沒有 uv 的話，先 `pip install .`，再用 `python3 -m pr_react_bot` 跑。連 Python
 都不想裝，可以到
-[Releases](https://github.com/scott1028/pr-review-bot/releases)
+[Releases](https://github.com/scott1028/pr-react-bot/releases)
 下載打包好的執行檔：
 
 - Linux 用 AppImage，`x86_64` 和 `aarch64` 都有。系統沒有 FUSE 的話（AppImage 靠它把自己
@@ -48,9 +49,9 @@ make install
 用法只要記一句話：prompt 決定*怎麼審*，flag 決定*審哪些*。
 
 ```bash
-pr-review-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
-pr-review-bot --resume
-pr-review-bot -l | --kill <dir>... | --kill-all
+pr-react-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
+pr-react-bot --resume
+pr-react-bot -l | --kill <dir>... | --kill-all
   scope — 至少要有 --repo-url / --pr-url 之一:
   --repo-url OWNER/REPO|URL  要搜尋的 repo(可重複;需搭配 --author)
   --pr-url URL               只審這個 PR(可重複;不需要 --author)
@@ -68,9 +69,9 @@ pr-review-bot -l | --kill <dir>... | --kill-all
   -h, --help          印出完整說明和範例
   -- ARGS...          把 ARGS 塞給 <ai_cli>:內建 flag 之後、prompt 之前
 
-pr-review-bot codex --repo-url owner/repo --author <login> --dry-run
-pr-review-bot claude --pr-url https://github.com/owner/repo/pull/<n>
-pr-review-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
+pr-react-bot codex --repo-url owner/repo --author <login> --dry-run
+pr-react-bot claude --pr-url https://github.com/owner/repo/pull/<n>
+pr-react-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 ```
 
 範圍只看 flag，不會從 prompt 的文字去猜，所以搜尋做不到的條件，像是「有 label X 的 PR」，
@@ -154,7 +155,7 @@ dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 
   訊息送過去，不會直接呼叫 runner。
 - **一個使用者、一個工作目錄，只有一個 daemon。** 再啟動會被拒絕，看的是 socket 和目錄裡的
   `daemon.json`（`daemon.py` 的 `get_start_error`）。socket 固定在 `/tmp`、不看 `TMPDIR`：
-  `/tmp/auto-review-pr-dashboard-<uid>/<cwd-hash>.sock`，只在本機，不開 port，也沒有認證。
+  `/tmp/pr-react-bot-<uid>/<cwd-hash>.sock`，只在本機，不開 port，也沒有認證。
 
 ## 檔案存在哪裡
 
@@ -181,7 +182,7 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 
 - `--parallel` 開多個 agent 時，它們共用同一個工作目錄；如果都用固定檔名的暫存檔，
   就會撞在一起。
-- `-l`、`--kill`、`--kill-all` 都是讀 `/proc`，找以 `-m pr_review_bot.daemon`（`daemon.py`
+- `-l`、`--kill`、`--kill-all` 都是讀 `/proc`，找以 `-m pr_react_bot.daemon`（`daemon.py`
   的 `DAEMON_MODULE`）啟動的 daemon，所以只支援 Linux，也只看得到、停得掉你自己這個使用者
   的 daemon。dashboard 本身則需要 TTY。
 - 用量上限是靠比對 agent 的錯誤訊息來判斷的，這份樣式清單只能盡量涵蓋。看到新的措辭，
@@ -193,6 +194,7 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 
 - [名詞對照](docs/guide.md#名詞對照)：daemon、agent、marker 這些詞是什麼意思
 - [安裝做了哪些事](docs/guide.md#安裝做了哪些事)：shell function 的用途和所有 make 指令
+- [從 pr-review-bot 升級](docs/guide.md#從-pr-review-bot-升級)：改了哪些名字、怎麼換掉舊版
 - [每一輪 loop 做什麼](docs/guide.md#每一輪-loop-做什麼)：怎麼找 PR、怎麼決定要不要審
 - [agent 撞到用量上限時](docs/guide.md#agent-撞到用量上限時)：偵測方式、等多久、何時放棄
 - [daemon 換班和 socket 的細節](docs/guide.md#daemon-換班和-socket-的細節)：啟動檢查、換班

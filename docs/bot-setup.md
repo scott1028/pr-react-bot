@@ -1,4 +1,4 @@
-# 設定 PR-Review-Bot
+# 設定 PR-React-Bot
 
 這份指南帶你在 Linux 上安裝 Bot、確認審查範圍，並設定重開機後自動啟動。
 
@@ -16,7 +16,7 @@ export PATH="$HOME/.local/bin:$PATH"
 AI CLI，下文以 Codex 為例。用同一個帳號確認以下命令都能執行，且 `gh` 能讀取要審查的 repo。
 
 ```bash
-pr-review-bot --help
+pr-react-bot --help
 pr-discover --help
 gh auth status --hostname github.com
 bash -ic 'codex login status'
@@ -32,7 +32,7 @@ Bot 從目前目錄讀取 `prompt.md`，並把審查狀態寫到同一個目錄�
 ```text
 ~/workspace/reviewing/
 |-- prompt.md
-|-- start-pr-review-bot.sh
+|-- start-pr-react-bot.sh
 |-- cron.log
 `-- .tmp/auto-review-pr-dashboard/
     `-- daemon.log
@@ -45,7 +45,7 @@ mkdir -p "$HOME/workspace/reviewing"
 cd "$HOME/workspace/reviewing"
 ```
 
-把審查指示存成這裡的 `prompt.md`，再把下面的範例存成 `start-pr-review-bot.sh`。
+把審查指示存成這裡的 `prompt.md`，再把下面的範例存成 `start-pr-react-bot.sh`。
 
 ```bash
 #!/bin/bash
@@ -59,7 +59,7 @@ if [[ ! -s prompt.md ]]; then
   exit 1
 fi
 
-exec pr-review-bot codex \
+exec pr-react-bot codex \
   --repo-url owner/repo \
   --author github-login \
   "$@"
@@ -72,13 +72,13 @@ exec pr-review-bot codex \
 `export APPIMAGE_EXTRACT_AND_RUN=1`。
 
 ```bash
-chmod +x start-pr-review-bot.sh
-./start-pr-review-bot.sh --dry-run
+chmod +x start-pr-react-bot.sh
+./start-pr-react-bot.sh --dry-run
 ```
 
-確認 dry run 列出的 PR 範圍後，執行 `./start-pr-review-bot.sh` 開始審查。
+確認 dry run 列出的 PR 範圍後，執行 `./start-pr-react-bot.sh` 開始審查。
 按 dashboard 的 `d` 可關閉畫面，讓 daemon（背景程序）繼續跑。
-要再打開畫面，從同一個目錄執行 `pr-review-bot -r`（`--resume`）。
+要再打開畫面，從同一個目錄執行 `pr-react-bot -r`（`--resume`）。
 
 ## 設定重開機後自動啟動
 
@@ -88,7 +88,7 @@ cron 是 Linux 的排程服務，`@reboot` 會在服務啟動時執行一次。t
 ```text
 cron          | run @reboot job
 tmux          |       `--> open terminal in ~/workspace/reviewing
-PR-Review-Bot |                 `--> read prompt.md and start daemon
+PR-React-Bot  |                 `--> read prompt.md and start daemon
 ```
 
 重開機後會用啟動腳本的設定開始新的一輪。等 daemon 啟動後，再用 `--resume` 接回畫面。
@@ -98,7 +98,7 @@ PR-Review-Bot |                 `--> read prompt.md and start daemon
 顯示另一個路徑，請把 `/usr/bin/tmux` 換成實際路徑。
 
 ```cron
-@reboot /bin/sleep 30; PATH=/usr/local/bin:/usr/bin:/bin /usr/bin/tmux new-session -d -s pr-review-bot -c "$HOME/workspace/reviewing" /bin/bash -c './start-pr-review-bot.sh; exec /bin/bash -i' >>"$HOME/workspace/reviewing/cron.log" 2>&1
+@reboot /bin/sleep 30; PATH=/usr/local/bin:/usr/bin:/bin /usr/bin/tmux new-session -d -s pr-react-bot -c "$HOME/workspace/reviewing" /bin/bash -c './start-pr-react-bot.sh; exec /bin/bash -i' >>"$HOME/workspace/reviewing/cron.log" 2>&1
 ```
 
 想在重開機前測試，先在 dashboard 按 `q` 停止手動啟動的 daemon，若正在審查則選
@@ -107,12 +107,12 @@ PR-Review-Bot |                 `--> read prompt.md and start daemon
 ## 重開機後確認 Bot 在跑
 
 ```bash
-"$HOME/.local/bin/pr-review-bot" -l
-tmux attach -t pr-review-bot
+"$HOME/.local/bin/pr-react-bot" -l
+tmux attach -t pr-react-bot
 ```
 
 `-l` 應該會列出 `~/workspace/reviewing` 的實際路徑。tmux 裡的 Bot 如果啟動失敗，
-同一個窗格會留下錯誤訊息和 shell，你可以從那裡重跑 `./start-pr-review-bot.sh`。
+同一個窗格會留下錯誤訊息和 shell，你可以從那裡重跑 `./start-pr-react-bot.sh`。
 要離開 tmux 又讓畫面繼續留著，按 `Ctrl-b` 再按 `d`。
 
 | 看到的狀況 | 要查哪裡 |

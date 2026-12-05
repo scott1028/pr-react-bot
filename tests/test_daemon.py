@@ -21,12 +21,12 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot import daemon
-from pr_review_bot import store as store_module
-from pr_review_bot.__main__ import main, print_workspaces
-from pr_review_bot.client import SessionClient
-from pr_review_bot.config import RunConfig
-from pr_review_bot.daemon import (
+from pr_react_bot import daemon
+from pr_react_bot import store as store_module
+from pr_react_bot.__main__ import main, print_workspaces
+from pr_react_bot.client import SessionClient
+from pr_react_bot.config import RunConfig
+from pr_react_bot.daemon import (
     DAEMON_LOG_FILE_NAME,
     MAX_CLIENT_BUFFER_BYTES,
     PROTOCOL_VERSION,
@@ -39,8 +39,8 @@ from pr_review_bot.daemon import (
     load_runtime_metadata,
     start_daemon,
 )
-from pr_review_bot.server import RECYCLE_EVERY_LOOPS, SessionServer
-from pr_review_bot.store import Store
+from pr_react_bot.server import RECYCLE_EVERY_LOOPS, SessionServer
+from pr_react_bot.store import Store
 from tests import runtime_isolation
 from tests.runtime_isolation import kill_agent
 
@@ -193,7 +193,7 @@ class RuntimeMetadataTestCase(unittest.TestCase):
 
         with (
             patch.object(store_module, "Store", return_value=self.store),
-            patch("pr_review_bot.__main__.discover_prs", return_value=[]),
+            patch("pr_react_bot.__main__.discover_prs", return_value=[]),
             patch.object(daemon, "start_daemon", side_effect=TypeError("wrong arg")),
             redirect_stderr(StringIO()) as stderr,
             self.assertRaises(TypeError),
@@ -360,7 +360,7 @@ class DaemonLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
                 # read it through `ps`.
                 self.assertEqual(
                     popen.call_args.args[0],
-                    [sys.executable, "-m", "pr_review_bot.daemon"],
+                    [sys.executable, "-m", "pr_react_bot.daemon"],
                 )
                 self.assertIs(popen.call_args.kwargs["stdin"], subprocess.PIPE)
                 payload = json.loads(stdin.getvalue().decode("utf-8"))
@@ -384,7 +384,7 @@ class DaemonLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
                 store.prepare()
                 log_path = store.base_dir / DAEMON_LOG_FILE_NAME
                 log_path.write_text(
-                    "ModuleNotFoundError: No module named 'pr_review_bot'",
+                    "ModuleNotFoundError: No module named 'pr_react_bot'",
                     encoding="utf-8",
                 )
 
@@ -741,10 +741,10 @@ class DaemonLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
             child_env = os.environ | {"PYTHONPATH": package_root}
             launch_code = (
                 "from pathlib import Path; "
-                "from pr_review_bot import daemon; "
-                "from pr_review_bot.config import RunConfig; "
-                "from pr_review_bot.daemon import start_daemon; "
-                "from pr_review_bot.store import Store; "
+                "from pr_react_bot import daemon; "
+                "from pr_react_bot.config import RunConfig; "
+                "from pr_react_bot.daemon import start_daemon; "
+                "from pr_react_bot.store import Store; "
                 f"daemon.RUNTIME_ROOT = Path({runtime_isolation.ISOLATED_TEMP_DIR!r}); "
                 "start_daemon(RunConfig('codex', 'review'), Store())"
             )

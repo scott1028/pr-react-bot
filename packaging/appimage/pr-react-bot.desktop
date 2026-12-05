@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=PR-Review-Bot
+Name=PR-React-Bot
 Comment=PR review loop whose queue belongs to the dashboard
-Exec=pr-review-bot
-Icon=pr-review-bot
+Exec=pr-react-bot
+Icon=pr-react-bot
 Terminal=true
 Categories=Development;

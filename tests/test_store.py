@@ -7,8 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_review_bot.config import RunConfig
-from pr_review_bot.store import Store
+from pr_react_bot.config import RunConfig
+from pr_react_bot.store import Store
 
 
 class LoadLoopIndexTest(unittest.TestCase):
