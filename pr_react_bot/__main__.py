@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -40,6 +41,7 @@ examples:
   pr-react-bot -r
   pr-react-bot --resume
   pr-react-bot -l
+  pr-react-bot -a
   pr-react-bot --kill <dir> --kill <dir>
   pr-react-bot --kill-all
 """
@@ -47,6 +49,7 @@ examples:
 # The exact argv of flags that must come alone, shared by parse_args and main so
 # the "must be used alone" rule and the dispatch cannot drift apart.
 LIST_ARGV = (["-l"], ["--list"])
+ALL_ARGV = (["-a"], ["--all"])
 RESUME_ARGV = (["-r"], ["--resume"])
 KILL_ALL_ARGV = ["--kill-all"]
 
@@ -92,6 +95,12 @@ def get_parser() -> argparse.ArgumentParser:
         "--list",
         action="store_true",
         help="list working directories with a live background daemon to --resume",
+    )
+    parser.add_argument(
+        "-a",
+        "--all",
+        action="store_true",
+        help="open the bot list: every live background daemon; enter opens one",
     )
     parser.add_argument(
         "--kill",
@@ -214,6 +223,11 @@ def parse_args(argv: list[str] | None = None) -> RunConfig | None:
     if args.list:
         if raw_args not in LIST_ARGV:
             parser.error("--list must be used alone")
+        return None
+
+    if args.all:
+        if raw_args not in ALL_ARGV:
+            parser.error("--all must be used alone")
         return None
 
     if args.kill_all:
@@ -366,11 +380,68 @@ def print_stopped_daemons(cwds: list[Path] | None) -> int:
     return 0 if stopped_count == len(rows) else 1
 
 
+def run_bot_manager() -> int:
+    """The bot list (-a) and each bot dashboard it opens, in turn, until one quits."""
+    from .app import PrReactBotApp
+    from .client import SessionClient
+    from .daemon import SessionError, get_resume_metadata
+    from .manager import BotManagerApp
+    from .store import Store
+
+    selected_cwd: str | None = None
+    notice: tuple[str, str] | None = None
+    stopped_run_ids: set[str] = set()
+    while True:
+        cwd = BotManagerApp(
+            selected_cwd=selected_cwd,
+            notice=notice,
+            hidden_run_ids=frozenset(stopped_run_ids),
+        ).run()
+        if cwd is None:
+            return 0
+        selected_cwd, notice = cwd, None
+        try:
+            # Store() and a recycle's reattach both work from the cwd.
+            os.chdir(cwd)
+            store = Store()
+            # Read again, not the list's copy: a recycle may have changed the run id.
+            metadata = get_resume_metadata(store)
+        except (OSError, SessionError) as error:
+            notice = (f"{cwd}: {error}", "error")
+            continue
+
+        app = PrReactBotApp(
+            RunConfig(**metadata.config),
+            store=store,
+            session=SessionClient(metadata),
+            can_go_back=True,
+        )
+        result = app.run()
+        if result == "background":
+            print(
+                "pr-react-bot: every bot keeps running in background; "
+                "reopen the list with pr-react-bot -a"
+            )
+            return 0
+        if result is None:
+            # ctrl+q leaves quietly, as it does from a --resume dashboard.
+            return 0
+        if result == "stopped":
+            # Its daemon still answers while its agents wind down, so hide it.
+            # From the app: a recycle swaps its session for one with a new run id.
+            stopped_run_ids.add(app.session.metadata.run_id)
+        elif result != "back":
+            severity = "warning" if result == "replaced" else "error"
+            notice = (app.exit_message or result, severity)
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_args = list(sys.argv[1:] if argv is None else argv)
     config = parse_args(raw_args)
     if raw_args in LIST_ARGV:
         return print_workspaces()
+    if raw_args in ALL_ARGV:
+        return run_bot_manager()
     if raw_args == KILL_ALL_ARGV:
         return print_stopped_daemons(None)
     if config is None and raw_args not in RESUME_ARGV:

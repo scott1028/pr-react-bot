@@ -15,6 +15,40 @@ from .daemon import (
 )
 
 
+STATUS_TIMEOUT_SEC = 1.0
+
+
+async def get_status_snapshot(
+    metadata: RuntimeMetadata, timeout: float = STATUS_TIMEOUT_SEC
+) -> dict | None:
+    """One snapshot from a daemon without attaching, or None when it gives none.
+
+    A daemon older than the status request answers with an error, so None.
+    """
+    try:
+        return await asyncio.wait_for(_read_status_snapshot(metadata), timeout)
+    except (asyncio.TimeoutError, ConnectionError, OSError, ValueError):
+        return None
+
+
+async def _read_status_snapshot(metadata: RuntimeMetadata) -> dict | None:
+    # The same limit as an attach: a snapshot can pass the default 64KiB.
+    reader, writer = await asyncio.open_unix_connection(
+        metadata.socket_path, limit=MAX_CLIENT_BUFFER_BYTES
+    )
+    try:
+        writer.write(
+            encode_message({"type": "status", "protocol_version": PROTOCOL_VERSION})
+        )
+        await writer.drain()
+        message = json.loads(await reader.readline())
+    finally:
+        writer.close()
+    if isinstance(message, dict) and message.get("type") == "snapshot":
+        return message
+    return None
+
+
 class SessionClient:
     def __init__(self, metadata: RuntimeMetadata):
         self.metadata = metadata

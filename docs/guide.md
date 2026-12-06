@@ -11,6 +11,7 @@
 |---|---|
 | daemon | 在背景一直跑的小管家，佇列和進度都歸它管 |
 | dashboard / TUI | 終端機上的畫面，只是 daemon 的螢幕，關掉不影響工作 |
+| bot / 總 dashboard | 一個 bot 就是一個工作目錄的 daemon；總 dashboard（`-a`）像總控台，把你所有的 bot 列在一起 |
 | `ai_cli` | 你要用的 AI CLI。支援 `codex`、`claude`、`pi`、`opencode`，也接受 `codex-personal` 這種後面加了 `-xxx` 的名字 |
 | agent | 實際去審某一個 PR 的 AI process |
 | `pr-discover` | 另一個 CLI，這個工具靠它搜尋 PR |
@@ -108,6 +109,10 @@ rm -rf /tmp/auto-review-pr-dashboard-$(id -u)
 每一輪都照同樣的四個步驟走：
 
 1. **找 PR**：交給 `pr-discover`。工具每一輪跑它一次，啟動時也先跑一次來檢查範圍。
+   - 範圍由 `pr-discover` 檢查。`--repo-url` 可以填 `owner/repo`、GitHub 的 https url
+     （可以帶 `.git`），或 `git@github.com:owner/repo.git` 這種 ssh remote；填成 PR 的
+     url 會被擋下來，提醒你改用 `--pr-url`。範圍有錯的話，工具會印出 `pr-discover`
+     給的原因，以 exit 1 結束，這時還沒開 daemon，也還沒建 `prompt.md`。
    - 工具從來不加 `--`，所以每次都是 dry run：它不派工，也不寫自己的狀態檔。
    - 搜尋、Draft 和標題有 `[WIP]` / `WIP:` 的判斷都由它做。每個 `--reviewer` 會用
      `review-requested:` 和 `reviewed-by:` 各查一次。
@@ -176,6 +181,11 @@ TUI 接上時要先握手確認（handshake），daemon 會核對 protocol versi
 三個都對才接受。client 收得太慢也是 daemon 負責處理：每秒一次的 tick 不附 snapshot，buffer
 積超過 1 MiB 的 client，daemon 會直接斷掉它。
 
+總 dashboard（`-a`）只是探頭看一眼，不握手：它每 2 秒對每個 daemon 開一條新連線，第一則
+訊息送 `status`，daemon 回一份 snapshot 就關掉連線，不把它當成 client。比這個功能舊的
+daemon 會回錯誤，那一列就顯示 `-`。按 `enter` 進入某個 bot 時才真的握手接上，這時跟
+`--resume` 一樣，會把別處開著的 dashboard 擠掉。
+
 換班時，`run_forever` 會返回。舊 daemon 先拿住 `.lock`，清空 `.tmp/`，再把 loop 狀態從
 stdin 交給接班的新 daemon。TUI 會等 `daemon.json` 出現新的 `run_id`，再自動接上去。
 
@@ -193,7 +203,7 @@ stdin 交給接班的新 daemon。TUI 會等 `daemon.json` 出現新的 `run_id`
 ## 跑測試和發新版
 
 ```bash
-make test                               # 250 個測試,不連網
+make test                               # 283 個測試,不連網
 python3 -m unittest discover -s tests   # 同上,不用 uv
 ```
 

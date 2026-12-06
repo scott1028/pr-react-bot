@@ -271,6 +271,15 @@ class SessionServer:
         try:
             line = await asyncio.wait_for(reader.readline(), timeout=5)
             request = json.loads(line)
+            if (
+                request.get("type") == "status"
+                and request.get("protocol_version") == PROTOCOL_VERSION
+            ):
+                # One-shot read for the bot list: never becomes the client, so
+                # the attached dashboard is not replaced.
+                writer.write(encode_message(self._get_snapshot()))
+                await writer.drain()
+                return
             error = self._get_attach_error(request)
             if error:
                 writer.write(

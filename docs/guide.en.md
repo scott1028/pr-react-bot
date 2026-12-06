@@ -12,6 +12,7 @@ tool behaves a certain way.
 |---|---|
 | daemon | the caretaker running in the background; it owns the queue and the progress |
 | dashboard / TUI | the screen in your terminal; it's only the daemon's screen, so closing it stops nothing |
+| bot / bot list | one bot is one working directory's daemon; the bot list (`-a`) is the control room that lists all of yours |
 | `ai_cli` | the AI CLI you use. `codex`, `claude`, `pi`, and `opencode` are supported, and so are names with a `-xxx` suffix such as `codex-personal` |
 | agent | the AI process that actually reviews one PR |
 | `pr-discover` | a separate CLI this tool uses to search for PRs |
@@ -113,6 +114,11 @@ Every round follows the same four steps:
 
 1. **Find PRs.** `pr-discover` does this. The tool runs it once per round, and once at
    startup to check the scope.
+   - `pr-discover` checks the scope. `--repo-url` takes `owner/repo`, the repo's GitHub
+     https url (`.git` allowed), or an ssh remote like `git@github.com:owner/repo.git`;
+     give it a PR url and it refuses, telling you to use `--pr-url` instead. With a bad
+     scope, the tool prints `pr-discover`'s reason and exits 1, before any daemon starts
+     and before `prompt.md` is created.
    - The tool never passes `--`, so every run is a dry run: it dispatches nothing and
      never writes its own state.
    - The search, Drafts, and `[WIP]` / `WIP:` titles are all its call. Each `--reviewer`
@@ -196,6 +202,12 @@ together: the daemon compares the protocol version, run id, and cwd, and accepts
 all three match. Slow clients are the daemon's job too: the once-a-second tick carries no
 snapshot, and the daemon drops any client whose buffer passes 1 MiB.
 
+The bot list (`-a`) only peeks and never handshakes: every 2 seconds it opens a new
+connection to each daemon and sends `status` as its first message; the daemon answers
+with one snapshot and closes the connection without making it the client. A daemon older
+than this feature answers with an error, and its row shows `-`. Pressing `enter` on a bot
+is what really attaches, so, like `--resume`, it replaces a dashboard open elsewhere.
+
 At a shift change, `run_forever` returns. The old daemon takes `.lock`, clears `.tmp/`,
 and hands the loop state to its successor via stdin. The TUI waits for a new `run_id` in
 `daemon.json`, then reattaches on its own.
@@ -216,7 +228,7 @@ and hands the loop state to its successor via stdin. The TUI waits for a new `ru
 ## Tests and releases
 
 ```bash
-make test                               # 250 tests, no network
+make test                               # 283 tests, no network
 python3 -m unittest discover -s tests   # same, without uv
 ```
 

@@ -35,9 +35,8 @@ make install
 寫在 guide 的[安裝做了哪些事](docs/guide.md#安裝做了哪些事)。以前裝過 `pr-review-bot`
 的話，先照[從 pr-review-bot 升級](docs/guide.md#從-pr-review-bot-升級)換掉舊的。
 
-沒有 uv 的話，先 `pip install .`，再用 `python3 -m pr_react_bot` 跑。連 Python
-都不想裝，可以到
-[Releases](https://github.com/scott1028/pr-react-bot/releases)
+沒有 uv 的話，先 `pip install .`，再用 `python3 -m pr_react_bot` 跑。
+連 Python 都不想裝，可以到 [Releases](https://github.com/scott1028/pr-react-bot/releases)
 下載打包好的執行檔：
 
 - Linux 用 AppImage，`x86_64` 和 `aarch64` 都有。系統沒有 FUSE 的話（AppImage 靠它把自己
@@ -51,7 +50,7 @@ make install
 ```bash
 pr-react-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
 pr-react-bot --resume
-pr-react-bot -l | --kill <dir>... | --kill-all
+pr-react-bot -a | -l | --kill <dir>... | --kill-all
   scope — 至少要有 --repo-url / --pr-url 之一:
   --repo-url OWNER/REPO|URL  要搜尋的 repo(可重複;需搭配 --author)
   --pr-url URL               只審這個 PR(可重複;不需要 --author)
@@ -64,6 +63,7 @@ pr-react-bot -l | --kill <dir>... | --kill-all
   --parallel N        同時最多審 N 個 PR(預設:1)
   --dry-run           只探索、印判決表,不審任何 PR
   -l, --list          列出有活著 daemon 可續的工作目錄
+  -a, --all           打開總 dashboard：列出你所有的 bot，enter 進入、← 回來
   --kill DIR          停掉 DIR 這個工作目錄的 daemon(可重複;跟按 q 一樣,但不會先問)
   --kill-all          停掉你所有的 daemon(同上)
   -h, --help          印出完整說明和範例
@@ -75,18 +75,13 @@ pr-react-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 ```
 
 範圍只看 flag，不會從 prompt 的文字去猜，所以搜尋做不到的條件，像是「有 label X 的 PR」，
-寫進 prompt 也沒用。不確定範圍對不對，就先加 `--dry-run` 跑一次看看。
+寫進 prompt 也沒用。不確定範圍對不對，就先加 `--dry-run` 跑一次看看。寫在命令前面的
+inline 環境變數，會一起傳給 `pr-discover`、`gh` 和 agent（實際去審 PR 的 AI process）。
 
-範圍由 `pr-discover` 檢查。`--repo-url` 可以填 `owner/repo`、GitHub 的 https url（可以帶
-`.git`），或 `git@github.com:owner/repo.git` 這種 ssh remote；填成 PR 的 url 會被擋下來，
-提醒你改用 `--pr-url`。範圍有錯的話，工具會印出 `pr-discover` 給的原因，以 exit 1 結束，
-這時還沒開 daemon，也還沒建 `prompt.md`。寫在命令前面的 inline 環境變數，會一起傳給
-`pr-discover`、`gh` 和 agent（實際去審 PR 的 AI process）。
-
-啟動後，工具會替你目前的工作目錄開一個 daemon，然後接上去。之後想接回來，
-就到同一個目錄單獨跑 `-r`（`--resume`），原本開著的 dashboard 會自己退出，由新的接手。daemon
-掛了或連線斷了，dashboard 關掉後會在 stderr 印出原因，但工具不會自己重開 daemon。
-`--dry-run` 則一律在前台跑。想同時審好幾組 PR，就到不同目錄各啟動一次。
+啟動後，工具會替你目前的工作目錄開一個 daemon，然後接上去。之後想接回來，就到同一個目錄
+單獨跑 `-r`（`--resume`），原本開著的 dashboard 會自己退出，由新的接手。daemon 掛了或
+連線斷了，dashboard 關掉後會在 stderr 印出原因，但工具不會自己重開 daemon。`--dry-run`
+則一律在前台跑。想同時審好幾組 PR，就到不同目錄各啟動一次，再用 `-a` 一次看全部。
 
 ### prompt.md 怎麼寫
 
@@ -107,20 +102,23 @@ daemon 啟動時只讀一次 prompt 並存起來，之後改檔案或 `--resume`
 
 ## Dashboard 上的按鍵
 
-dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 的狀態和 log。
+dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 的狀態和 log。用 `-a` 打開時，
+外面還多一層總 dashboard，像總控台一樣列出你所有的 bot（每個工作目錄的 daemon）。
 
 | Key | 在哪 | 做什麼 |
 |---|---|---|
+| `↑` / `↓`、`enter`、`q` | 總 dashboard | 選 bot、打開它的 dashboard、離開總 dashboard。離開不會停掉任何 bot；列表每 `POLL_INTERVAL_SEC`（2 秒，在 `manager.py`）更新一次 |
 | `↑` / `↓`、滑鼠點擊 | 列表 | 選 PR；用滑鼠的話，點一下就直接打開 |
 | `enter` | 列表 | 打開這個 PR 的詳情頁 |
+| `←` | 列表 | 回到總 dashboard，只有從 `-a` 進來才有。表格往右捲過的話，會先捲回最左邊。斷線或被別的 `--resume` 接走時，也會自己退回總 dashboard，並顯示原因 |
 | `c` | 列表 / 詳情頁 | 取消這個 PR，連同正在跑的 agent 和它開的子 process（整個 process group）一起砍掉；agent 還沒啟動的話，就不會再啟動 |
 | `r` | 列表 / 詳情頁 | 把取消掉的 PR 重新排回這一輪，排在最後面 |
 | `n` | 任何地方 | 不等了，直接跳過倒數；兩輪之間的等待和 cooldown（撞到用量上限後的等待）都適用 |
 | `p` | 任何地方 | 暫停：跑到一半的 PR 會跑完，但不會再開新的；倒數也會停住 |
 | `l` | 任何地方 | 打開或收起即時的 agent log 面板 |
-| `d` | 任何地方 | 背景執行：關掉 dashboard，daemon 繼續跑 |
+| `d` | 任何地方 | 背景執行：關掉 dashboard，daemon 繼續跑；從 `-a` 進來的話，總 dashboard 也一起關掉 |
 | `f` / `esc`、`backspace` | 詳情頁 | 切換 log follow（開著會一直接上新的 log，關掉就停住） / 回到列表 |
-| `q` | 任何地方 | 停掉 daemon 並離開。每個 agent 會先收到 SIGTERM，過 `TERMINATE_GRACE_SEC`（5 秒，在 `runner.py`）後再收到 SIGKILL。還有 PR 在跑的話會先問你，預設選 No（`←` / `→` 選、`enter` 確定，`esc` 或 `q` 保持執行） |
+| `q` | 任何地方 | 停掉 daemon 並離開；從 `-a` 進來的話，停掉後回到總 dashboard。每個 agent 會先收到 SIGTERM，過 `TERMINATE_GRACE_SEC`（5 秒，在 `runner.py`）後再收到 SIGKILL。還有 PR 在跑的話會先問你，預設選 No（`←` / `→` 選、`enter` 確定，`esc` 或 `q` 保持執行） |
 
 ## Architecture: TUI → IPC → Service
 
@@ -152,7 +150,8 @@ dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 
   class 可以在 daemon 裡跑，也可以在同一個 process 裡對著假的 CLI 跑。
 - **兩邊只靠 socket 溝通，所以 TUI 不用記任何狀態。** 每次接上，daemon 會先送一份完整的
   snapshot（當下的所有狀態），之後狀態一變就再推一份。你按下的鍵會變成一則 `command`
-  訊息送過去，不會直接呼叫 runner。
+  訊息送過去，不會直接呼叫 runner。總 dashboard（`manager.py`）只送一次性的 `status`
+  請求，拿到一份 snapshot 就斷線，所以不會擠掉已經接上的 dashboard。
 - **一個使用者、一個工作目錄，只有一個 daemon。** 再啟動會被拒絕，看的是 socket 和目錄裡的
   `daemon.json`（`daemon.py` 的 `get_start_error`）。socket 固定在 `/tmp`、不看 `TMPDIR`：
   `/tmp/pr-react-bot-<uid>/<cwd-hash>.sock`，只在本機，不開 port，也沒有認證。
@@ -180,11 +179,10 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 
 ## 幾件事要先知道
 
-- `--parallel` 開多個 agent 時，它們共用同一個工作目錄；如果都用固定檔名的暫存檔，
-  就會撞在一起。
-- `-l`、`--kill`、`--kill-all` 都是讀 `/proc`，找以 `-m pr_react_bot.daemon`（`daemon.py`
-  的 `DAEMON_MODULE`）啟動的 daemon，所以只支援 Linux，也只看得到、停得掉你自己這個使用者
-  的 daemon。dashboard 本身則需要 TTY。
+- `--parallel` 開多個 agent 時，它們共用同一個工作目錄，用固定檔名的暫存檔就會撞在一起。
+- `-a`、`-l`、`--kill`、`--kill-all` 都是讀 `/proc`，找以 `-m pr_react_bot.daemon`
+  （`daemon.py` 的 `DAEMON_MODULE`）啟動的 daemon，所以只支援 Linux，也只看得到、停得掉
+  你自己這個使用者的 daemon。dashboard 本身則需要 TTY。
 - 用量上限是靠比對 agent 的錯誤訊息來判斷的，這份樣式清單只能盡量涵蓋。看到新的措辭，
   就加進 `config.py` 的 `USAGE_LIMIT_PATTERNS`；真正的安全網是「連續失敗兩次」這條規則。
 
@@ -195,7 +193,7 @@ loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數
 - [名詞對照](docs/guide.md#名詞對照)：daemon、agent、marker 這些詞是什麼意思
 - [安裝做了哪些事](docs/guide.md#安裝做了哪些事)：shell function 的用途和所有 make 指令
 - [從 pr-review-bot 升級](docs/guide.md#從-pr-review-bot-升級)：改了哪些名字、怎麼換掉舊版
-- [每一輪 loop 做什麼](docs/guide.md#每一輪-loop-做什麼)：怎麼找 PR、怎麼決定要不要審
+- [每一輪 loop 做什麼](docs/guide.md#每一輪-loop-做什麼)：檢查範圍、找 PR、要不要審
 - [agent 撞到用量上限時](docs/guide.md#agent-撞到用量上限時)：偵測方式、等多久、何時放棄
 - [daemon 換班和 socket 的細節](docs/guide.md#daemon-換班和-socket-的細節)：啟動檢查、換班
 - [限制和特殊情況](docs/guide.md#限制和特殊情況)：daemon 意外掛掉、log 面板的上限

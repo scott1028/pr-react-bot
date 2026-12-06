@@ -59,7 +59,7 @@ PRs.
 ```bash
 pr-react-bot <ai_cli> [<prompt>] [options] [-- <ai_cli args>...]
 pr-react-bot --resume
-pr-react-bot -l | --kill <dir>... | --kill-all
+pr-react-bot -a | -l | --kill <dir>... | --kill-all
   scope — at least one of --repo-url / --pr-url:
   --repo-url OWNER/REPO|URL  repos to search (repeatable; needs --author)
   --pr-url URL               review only this PR (repeatable; no --author needed)
@@ -72,6 +72,7 @@ pr-react-bot -l | --kill <dir>... | --kill-all
   --parallel N        review at most N PRs at a time (default: 1)
   --dry-run           explore only, print the verdict table, review nothing
   -l, --list          list working dirs with a live daemon to resume
+  -a, --all           open the bot list: every bot you run; enter opens one, ← comes back
   --kill DIR          stop the daemon of working dir DIR (repeatable; like q, but never asks)
   --kill-all          stop every daemon you run (same)
   -h, --help          print the full help and examples
@@ -84,21 +85,17 @@ pr-react-bot codex --pr-url https://github.com/owner/repo/pull/<n> -- --yolo
 
 Scope comes only from the flags; the tool never guesses it from the prompt text. So a
 condition the search can't express, like "PRs with label X", does nothing in the prompt.
-If you're not sure the scope is right, run once with `--dry-run` first.
-
-`pr-discover` checks the scope. `--repo-url` takes `owner/repo`, the repo's GitHub https
-url (`.git` allowed), or an ssh remote like `git@github.com:owner/repo.git`; give it a PR
-url and it refuses, telling you to use `--pr-url` instead. With a bad scope, the tool
-prints `pr-discover`'s reason and exits 1, before any daemon starts and before
-`prompt.md` is created. Inline env vars in front of the command reach `pr-discover`, `gh`,
-and the agent (the AI process that actually reviews a PR).
+If you're not sure the scope is right, run once with `--dry-run` first. Inline env vars
+in front of the command reach `pr-discover`, `gh`, and the agent (the AI process that
+actually reviews a PR).
 
 When you start it, the tool spawns a daemon for your current working directory and
-attaches to it. To come back later, run `-r` (`--resume`) on its own from the same directory.
-The dashboard that was open quits and the new one takes over. If the daemon dies or the
-connection drops, the reason is printed on stderr once the dashboard closes, but the tool
-never restarts the daemon. `--dry-run` always runs in the foreground. To review several
-sets of PRs at once, start one in each directory.
+attaches to it. To come back later, run `-r` (`--resume`) on its own from the same
+directory. The dashboard that was open quits and the new one takes over. If the daemon
+dies or the connection drops, the reason is printed on stderr once the dashboard closes,
+but the tool never restarts the daemon. `--dry-run` always runs in the foreground. To
+review several sets of PRs at once, start one in each directory, then use `-a` to see
+them all.
 
 ### Writing prompt.md
 
@@ -123,20 +120,23 @@ start again.
 ## Dashboard keys
 
 The dashboard has two screens: the list shows every PR, and the detail page shows one PR's
-status and log.
+status and log. Opened with `-a`, there's one more layer outside: the bot list, a control
+room listing every bot you run (one bot is one working directory's daemon).
 
 | Key | Where | Action |
 |---|---|---|
+| `↑` / `↓`, `enter`, `q` | bot list | select a bot, open its dashboard, leave the bot list. Leaving stops no bot; the list refreshes every `POLL_INTERVAL_SEC` (2s, in `manager.py`) |
 | `↑` / `↓`, mouse click | list | select a PR; with the mouse, a single click opens it |
 | `enter` | list | open the PR's detail page |
+| `←` | list | back to the bot list; only there when you came in from `-a`. If the table is scrolled right, it scrolls back to the left edge first. A dropped connection, or another `--resume` taking over, also returns you to the bot list, which shows why |
 | `c` | list / detail | cancel this PR, killing the running agent along with its child processes (its whole process group); if its agent hasn't started yet, it never starts |
 | `r` | list / detail | put a cancelled PR back into this round, at the end of the queue |
 | `n` | anywhere | stop waiting and skip the countdown, whether it's the wait between rounds or a cooldown (the pause after a usage limit) |
 | `p` | anywhere | pause: PRs already running finish, but no new ones start; countdowns freeze |
 | `l` | anywhere | show or hide the live agent log panel |
-| `d` | anywhere | detach: close the dashboard and leave the daemon running |
+| `d` | anywhere | detach: close the dashboard and leave the daemon running; from `-a`, the bot list closes too |
 | `f` / `esc`, `backspace` | detail | toggle log follow (on: new log lines keep arriving; off: the log holds still) / back to the list |
-| `q` | anywhere | stop the daemon and quit. Each agent gets SIGTERM, then SIGKILL after `TERMINATE_GRACE_SEC` (5s, in `runner.py`). If PRs are still running it asks first, defaulting to No (`←` / `→` to choose, `enter` to confirm, `esc` or `q` to keep running) |
+| `q` | anywhere | stop the daemon and quit; from `-a`, return to the bot list once it's stopped. Each agent gets SIGTERM, then SIGKILL after `TERMINATE_GRACE_SEC` (5s, in `runner.py`). If PRs are still running it asks first, defaulting to No (`←` / `→` to choose, `enter` to confirm, `esc` or `q` to keep running) |
 
 ## Architecture: TUI → IPC → Service
 
@@ -174,7 +174,9 @@ socket here), and the Service is the daemon that actually runs the reviews.
 - **The two sides only talk over the socket, so the TUI keeps no state.** On every attach
   the daemon first sends a full snapshot (the whole current state), then pushes a new one
   whenever something changes. A keypress becomes a `command` message sent over; it never
-  calls the runner directly.
+  calls the runner directly. The bot list (`manager.py`) only sends a one-shot `status`
+  request: it takes one snapshot and disconnects, so it never pushes out a dashboard that
+  is already attached.
 - **One user, one working directory, one daemon.** Starting a second one is refused,
   judged from the socket and the directory's `daemon.json` (`get_start_error` in
   `daemon.py`). The socket always lives under `/tmp`, never `TMPDIR`:
@@ -208,7 +210,7 @@ Between shift changes, `logs/` keeps only **the 10 most recent loop directories*
 
 - With `--parallel`, the agents share one working directory, so temp files with fixed
   names collide.
-- `-l`, `--kill`, and `--kill-all` read `/proc` for processes started as
+- `-a`, `-l`, `--kill`, and `--kill-all` read `/proc` for processes started as
   `-m pr_react_bot.daemon` (`DAEMON_MODULE` in `daemon.py`), so they only work on Linux
   and only see and stop your own user's daemons. The dashboard itself needs a TTY.
 - Usage limits are detected by matching the agent's error output, and the pattern list
@@ -224,8 +226,8 @@ The details are in the [guide](docs/guide.en.md):
   plus every make target
 - [Upgrading from pr-review-bot](docs/guide.en.md#upgrading-from-pr-review-bot): which names
   changed and how to replace the old install
-- [What each loop round does](docs/guide.en.md#what-each-loop-round-does): how PRs are
-  found and how the tool decides whether to review one
+- [What each loop round does](docs/guide.en.md#what-each-loop-round-does): how the scope
+  is checked, how PRs are found, and how the tool decides whether to review one
 - [When an agent hits a usage limit](docs/guide.en.md#when-an-agent-hits-a-usage-limit):
   detection, how long it waits, when it gives up
 - [Shift changes and the socket](docs/guide.en.md#shift-changes-and-the-socket): startup

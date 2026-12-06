@@ -102,6 +102,15 @@ class PrTable(DataTable):
     cursor row, so the first click on any other row would merely move the cursor.
     """
 
+    # Stock enter is hidden; focused, it would drop "detail" from the footer.
+    BINDINGS = [Binding("enter", "select_cursor", "detail")]
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        # At the left edge ← has nothing to scroll, so it reaches the app's back.
+        if action == "cursor_left":
+            return self.scroll_target_x > 0
+        return super().check_action(action, parameters)
+
     async def _on_click(self, event: events.Click) -> None:
         meta = event.style.meta
         clicked_row = meta.get("row")
@@ -448,6 +457,7 @@ class PrReactBotApp(App):
     """
 
     BINDINGS = [
+        Binding("left", "back", "bots"),
         Binding("enter", "open_detail", "detail"),
         Binding("c", "cancel", "cancel selected PR"),
         Binding("r", "resume", "requeue cancelled PR"),
@@ -467,11 +477,14 @@ class PrReactBotApp(App):
         config: RunConfig,
         store: Store | None = None,
         session: SessionClient | None = None,
+        can_go_back: bool = False,
     ):
         super().__init__()
         self.config = config
         self.store = store or Store()
         self.session = session
+        # Opened from the bot list (-a), so ← can return to it.
+        self.can_go_back = can_go_back
         self.runner: LoopRunner | None = None
         self.record = None
         self.status = "starting"
@@ -515,10 +528,15 @@ class PrReactBotApp(App):
             return not self.paused
         if action == "resume_queue":
             return self.paused
+        if action == "back":
+            # Only from the PR list: on a pushed screen ← must not leave the bot.
+            return self.can_go_back and len(self.screen_stack) == 1
         return True
 
     def on_mount(self) -> None:
         add_table_columns(self.query_one(PrTable))
+        # Otherwise the hidden log panel takes focus and the arrows miss the list.
+        self.query_one(PrTable).focus()
         self._event_loop = asyncio.get_running_loop()
         if self.session is not None:
             self.run_worker(self.connect_session(), name="session")
@@ -631,7 +649,7 @@ class PrReactBotApp(App):
                 self.exit_once("connection-error", message["message"])
         elif message_type == "replaced":
             self.notify(message["message"], severity="warning", markup=False)
-            self.exit_once("replaced")
+            self.exit_once("replaced", message["message"])
         elif message_type == "recycling":
             # The daemon is restarting itself; its socket closing is expected.
             self.is_recycling = True
@@ -936,6 +954,9 @@ class PrReactBotApp(App):
             self.notify("paused after the running PRs" if paused else "resumed")
 
     action_resume_queue = action_toggle_pause
+
+    def action_back(self) -> None:
+        self.exit_once("back")
 
     def action_background(self) -> None:
         if self.session is None:
