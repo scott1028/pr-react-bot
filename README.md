@@ -102,23 +102,24 @@ daemon 啟動時只讀一次 prompt 並存起來，之後改檔案或 `--resume`
 
 ## Dashboard 上的按鍵
 
-dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 的狀態和 log。用 `-a` 打開時，
-外面還多一層總 dashboard，像總控台一樣列出你所有的 bot（每個工作目錄的 daemon）。
+dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 的狀態和 log。外面
+還有一層總 dashboard，像總控台一樣列出你所有的 bot（每個工作目錄的 daemon）；用 `-a`
+直接打開它，或在列表按 `←` 進去。
 
 | Key | 在哪 | 做什麼 |
 |---|---|---|
 | `↑` / `↓`、`enter`、`q` | 總 dashboard | 選 bot、打開它的 dashboard、離開總 dashboard。離開不會停掉任何 bot；列表每 `POLL_INTERVAL_SEC`（2 秒，在 `manager.py`）更新一次 |
 | `↑` / `↓`、滑鼠點擊 | 列表 | 選 PR；用滑鼠的話，點一下就直接打開 |
 | `enter` | 列表 | 打開這個 PR 的詳情頁 |
-| `←` | 列表 | 回到總 dashboard，只有從 `-a` 進來才有。表格往右捲過的話，會先捲回最左邊。斷線或被別的 `--resume` 接走時，也會自己退回總 dashboard，並顯示原因 |
+| `←` | 列表 | 進到總 dashboard，游標停在這個 bot；直接啟動或 `-r` 接回的 dashboard 也一樣。表格往右捲過的話，會先捲回最左邊。從總 dashboard 打開的 dashboard 斷線或被別的 `--resume` 接走時，也會自己退回總 dashboard，並顯示原因 |
 | `c` | 列表 / 詳情頁 | 取消這個 PR，連同正在跑的 agent 和它開的子 process（整個 process group）一起砍掉；agent 還沒啟動的話，就不會再啟動 |
 | `r` | 列表 / 詳情頁 | 把取消掉的 PR 重新排回這一輪，排在最後面 |
 | `n` | 任何地方 | 不等了，直接跳過倒數；兩輪之間的等待和 cooldown（撞到用量上限後的等待）都適用 |
 | `p` | 任何地方 | 暫停：跑到一半的 PR 會跑完，但不會再開新的；倒數也會停住 |
 | `l` | 任何地方 | 打開或收起即時的 agent log 面板 |
-| `d` | 任何地方 | 背景執行：關掉 dashboard，daemon 繼續跑；從 `-a` 進來的話，總 dashboard 也一起關掉 |
+| `d` | 任何地方 | 背景執行：關掉畫面回到 shell（總 dashboard 也一起關掉），所有 bot 繼續跑。之後用 `-a` 打開總 dashboard，或到 bot 的目錄跑 `-r` 接回 |
 | `f` / `esc`、`backspace` | 詳情頁 | 切換 log follow（開著會一直接上新的 log，關掉就停住） / 回到列表 |
-| `q` | 任何地方 | 停掉 daemon 並離開；從 `-a` 進來的話，停掉後回到總 dashboard。每個 agent 會先收到 SIGTERM，過 `TERMINATE_GRACE_SEC`（5 秒，在 `runner.py`）後再收到 SIGKILL。還有 PR 在跑的話會先問你，預設選 No（`←` / `→` 選、`enter` 確定，`esc` 或 `q` 保持執行） |
+| `q` | 任何地方 | 停掉 daemon，然後回到總 dashboard，停掉的 bot 不會留在列表裡。每個 agent 會先收到 SIGTERM，過 `TERMINATE_GRACE_SEC`（5 秒，在 `runner.py`）後再收到 SIGKILL。還有 PR 在跑的話會先問你，預設選 No（`←` / `→` 選、`enter` 確定，`esc` 或 `q` 保持執行） |
 
 ## Architecture: TUI → IPC → Service
 

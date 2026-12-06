@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pr_react_bot import __main__ as cli
-from pr_react_bot import app, client, daemon, discover, gate, runner
+from pr_react_bot import app, client, daemon, discover, gate, manager, runner
 from pr_react_bot.config import RunConfig
 from pr_react_bot.discover import DiscoveredPr, DiscoverError
 from pr_react_bot.models import SkipReason
@@ -165,6 +165,8 @@ class StartTest(MainTestCase):
     def test_quit_prints_nothing(self):
         self.dashboard.return_value.run.return_value = "stopped"
         self.dashboard.return_value.exit_message = ""
+        # q leads to the bot list; q there leaves it.
+        self.patch(manager, "BotManagerApp").return_value.run.return_value = None
 
         self.assertEqual(self.run_main(START), (0, "", ""))
 

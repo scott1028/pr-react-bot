@@ -120,23 +120,24 @@ start again.
 ## Dashboard keys
 
 The dashboard has two screens: the list shows every PR, and the detail page shows one PR's
-status and log. Opened with `-a`, there's one more layer outside: the bot list, a control
-room listing every bot you run (one bot is one working directory's daemon).
+status and log. There's one more layer outside: the bot list, a control room listing every
+bot you run (one bot is one working directory's daemon). Open it with `-a`, or press `←` on
+the list.
 
 | Key | Where | Action |
 |---|---|---|
 | `↑` / `↓`, `enter`, `q` | bot list | select a bot, open its dashboard, leave the bot list. Leaving stops no bot; the list refreshes every `POLL_INTERVAL_SEC` (2s, in `manager.py`) |
 | `↑` / `↓`, mouse click | list | select a PR; with the mouse, a single click opens it |
 | `enter` | list | open the PR's detail page |
-| `←` | list | back to the bot list; only there when you came in from `-a`. If the table is scrolled right, it scrolls back to the left edge first. A dropped connection, or another `--resume` taking over, also returns you to the bot list, which shows why |
+| `←` | list | go to the bot list, with the cursor on this bot; a dashboard you started directly or reattached with `-r` does this too. If the table is scrolled right, it scrolls back to the left edge first. On a dashboard opened from the bot list, a dropped connection, or another `--resume` taking over, also returns you to the bot list, which shows why |
 | `c` | list / detail | cancel this PR, killing the running agent along with its child processes (its whole process group); if its agent hasn't started yet, it never starts |
 | `r` | list / detail | put a cancelled PR back into this round, at the end of the queue |
 | `n` | anywhere | stop waiting and skip the countdown, whether it's the wait between rounds or a cooldown (the pause after a usage limit) |
 | `p` | anywhere | pause: PRs already running finish, but no new ones start; countdowns freeze |
 | `l` | anywhere | show or hide the live agent log panel |
-| `d` | anywhere | detach: close the dashboard and leave the daemon running; from `-a`, the bot list closes too |
+| `d` | anywhere | detach: close the screen and go back to the shell (the bot list closes too), leaving every bot running. Reopen the bot list with `-a`, or reattach to one bot with `-r` in its directory |
 | `f` / `esc`, `backspace` | detail | toggle log follow (on: new log lines keep arriving; off: the log holds still) / back to the list |
-| `q` | anywhere | stop the daemon and quit; from `-a`, return to the bot list once it's stopped. Each agent gets SIGTERM, then SIGKILL after `TERMINATE_GRACE_SEC` (5s, in `runner.py`). If PRs are still running it asks first, defaulting to No (`←` / `→` to choose, `enter` to confirm, `esc` or `q` to keep running) |
+| `q` | anywhere | stop the daemon, then return to the bot list, which no longer shows the stopped bot. Each agent gets SIGTERM, then SIGKILL after `TERMINATE_GRACE_SEC` (5s, in `runner.py`). If PRs are still running it asks first, defaulting to No (`←` / `→` to choose, `enter` to confirm, `esc` or `q` to keep running) |
 
 ## Architecture: TUI → IPC → Service
 

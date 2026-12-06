@@ -102,7 +102,8 @@ PR-React-Bot  |                 `--> read prompt.md and start daemon
 ```
 
 想在重開機前測試，先在 dashboard 按 `q` 停止手動啟動的 daemon，若正在審查則選
-**Yes, quit** 確認。再把上面從 `PATH=...` 開始的命令貼到 shell 執行一次。
+**Yes, quit** 確認；回到總 dashboard 後再按一次 `q` 離開。再把上面從 `PATH=...`
+開始的命令貼到 shell 執行一次。
 
 ## 重開機後確認 Bot 在跑
 

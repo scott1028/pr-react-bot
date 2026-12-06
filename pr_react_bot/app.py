@@ -483,7 +483,7 @@ class PrReactBotApp(App):
         self.config = config
         self.store = store or Store()
         self.session = session
-        # Opened from the bot list (-a), so ← can return to it.
+        # ← exits with "back", and the CLI opens the bot list.
         self.can_go_back = can_go_back
         self.runner: LoopRunner | None = None
         self.record = None

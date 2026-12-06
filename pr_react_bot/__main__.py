@@ -53,6 +53,12 @@ ALL_ARGV = (["-a"], ["--all"])
 RESUME_ARGV = (["-r"], ["--resume"])
 KILL_ALL_ARGV = ["--kill-all"]
 
+# What d prints, from any dashboard: every bot stays up, and -a lists them.
+BACKGROUND_MESSAGE = (
+    "pr-react-bot: every bot keeps running in background; "
+    "reopen the list with pr-react-bot -a"
+)
+
 
 class PreflightError(RuntimeError):
     """pr-discover is not usable yet, or refused the scope."""
@@ -380,17 +386,22 @@ def print_stopped_daemons(cwds: list[Path] | None) -> int:
     return 0 if stopped_count == len(rows) else 1
 
 
-def run_bot_manager() -> int:
-    """The bot list (-a) and each bot dashboard it opens, in turn, until one quits."""
+def run_bot_manager(
+    selected_cwd: str | None = None, hidden_run_ids: frozenset[str] = frozenset()
+) -> int:
+    """The bot list (-a) and each bot dashboard it opens, in turn, until one quits.
+
+    `selected_cwd` puts the cursor on that bot's row the first time;
+    `hidden_run_ids` are bots already stopped with q.
+    """
     from .app import PrReactBotApp
     from .client import SessionClient
     from .daemon import SessionError, get_resume_metadata
     from .manager import BotManagerApp
     from .store import Store
 
-    selected_cwd: str | None = None
     notice: tuple[str, str] | None = None
-    stopped_run_ids: set[str] = set()
+    stopped_run_ids: set[str] = set(hidden_run_ids)
     while True:
         cwd = BotManagerApp(
             selected_cwd=selected_cwd,
@@ -418,10 +429,7 @@ def run_bot_manager() -> int:
         )
         result = app.run()
         if result == "background":
-            print(
-                "pr-react-bot: every bot keeps running in background; "
-                "reopen the list with pr-react-bot -a"
-            )
+            print(BACKGROUND_MESSAGE)
             return 0
         if result is None:
             # ctrl+q leaves quietly, as it does from a --resume dashboard.
@@ -491,13 +499,22 @@ def main(argv: list[str] | None = None) -> int:
 
     from .app import PrReactBotApp
 
-    app = PrReactBotApp(config, store=store, session=SessionClient(metadata))
+    app = PrReactBotApp(
+        config, store=store, session=SessionClient(metadata), can_go_back=True
+    )
     result = app.run()
-    if result == "background":
-        print(
-            "pr-react-bot: running in background; "
-            "resume with pr-react-bot --resume"
+    # ← and q lead to the bot list, as on a dashboard opened from -a.
+    if result == "back":
+        return run_bot_manager(selected_cwd=metadata.cwd)
+    if result == "stopped":
+        # Its daemon still answers while its agents wind down, so hide it.
+        # From the app: a recycle swaps its session for one with a new run id.
+        return run_bot_manager(
+            selected_cwd=metadata.cwd,
+            hidden_run_ids=frozenset({app.session.metadata.run_id}),
         )
+    if result == "background":
+        print(BACKGROUND_MESSAGE)
     elif result == "replaced":
         print(
             "pr-react-bot: this dashboard was replaced by a newer --resume"
