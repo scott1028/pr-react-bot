@@ -127,7 +127,10 @@ class BotManagerApp(App):
             "no live background daemon found; start one with pr-react-bot <ai_cli> ...",
             id="empty",
         )
-        yield BotTable(id="bot-table", cursor_type="row", zebra_stripes=True)
+        # The # and Directory columns stay put while the rest scroll sideways.
+        yield BotTable(
+            id="bot-table", cursor_type="row", zebra_stripes=True, fixed_columns=2
+        )
         yield Footer()
 
     def on_mount(self) -> None:
@@ -159,6 +162,8 @@ class BotManagerApp(App):
             if table.row_count
             else self.selected_cwd
         )
+        # clear() scrolls back to the left edge.
+        scroll_x = table.scroll_x
         # Columns too: re-adding them is what lets a column shrink again.
         table.clear(columns=True)
         for label, key, width in BOT_COLUMNS:
@@ -168,6 +173,8 @@ class BotManagerApp(App):
             table.add_row(
                 *get_bot_row_cells(index, metadata, snapshot, now), key=metadata.cwd
             )
+        # Now, not after a refresh, so no frame is drawn at the left edge.
+        table.scroll_to(x=scroll_x, animate=False, immediate=True)
         cwds = [metadata.cwd for metadata, _snapshot in bots]
         if cursor_cwd in cwds:
             table.move_cursor(row=cwds.index(cursor_cwd))
