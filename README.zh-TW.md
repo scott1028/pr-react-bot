@@ -168,7 +168,7 @@ dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 
 ├── state.json                  # run 設定 + 目前 loop 序號（重啟後接著編號）
 ├── loops/loop-0003.json        # 每輪紀錄:判決、狀態、貼文 diff、時間
 ├── logs/loop-0003/owner__repo__7.log
-└── tmp/                        # daemon、agent、gh 的 TMPDIR（npm、node 暫存）
+└── tmp/                        # daemon、agent、gh 的 TMPDIR 與 npm 快取（tmp/npm-cache/）
 ```
 
 loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數，daemon 就換班給新的

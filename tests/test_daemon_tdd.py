@@ -153,6 +153,22 @@ class DaemonTmpdirTestCase(unittest.TestCase):
         self.assertTrue(Path(tmpdir).is_absolute())
         self.assertTrue(Path(tmpdir).is_dir())
 
+    def test_the_daemon_gets_an_npm_cache_inside_its_tmpdir(self):
+        exited_process = MagicMock()
+        exited_process.poll.return_value = 0
+
+        with patch.object(
+            daemon.subprocess, "Popen", return_value=exited_process
+        ) as popen:
+            with self.assertRaises(SessionError):
+                start_daemon(RunConfig("codex", "review"), Store())
+
+        npm_cache = popen.call_args.kwargs["env"].get("npm_config_cache")
+        self.assertEqual(
+            npm_cache, str(self.workspace / ".tmp/pr-react-bot/tmp/npm-cache")
+        )
+        self.assertTrue(Path(npm_cache).is_absolute())
+
 
 class RecycleSocketPathTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_the_successor_takes_over_the_socket_this_daemon_served(self):

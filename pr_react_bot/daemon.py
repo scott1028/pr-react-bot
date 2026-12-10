@@ -318,7 +318,9 @@ def _start_daemon_locked(
         else package_root
     )
     # Absolute (agents cd into repos); recycling wipes the temp files written here.
+    # npm ignores TMPDIR, so its cache is pointed here too.
     child_env["TMPDIR"] = str(store.tmp_dir.resolve())
+    child_env["npm_config_cache"] = str((store.tmp_dir / "npm-cache").resolve())
     with log_path.open("ab") as daemon_log:
         try:
             process = subprocess.Popen(

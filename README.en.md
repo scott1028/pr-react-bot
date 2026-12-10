@@ -195,7 +195,7 @@ parent directory that holds all your repos:
 ├── state.json                  # run config + current loop number (a restart continues it)
 ├── loops/loop-0003.json        # per-round record: verdicts, states, post diffs, times
 ├── logs/loop-0003/owner__repo__7.log
-└── tmp/                        # TMPDIR of the daemon, agents and gh (npm, node temp files)
+└── tmp/                        # TMPDIR and npm cache (tmp/npm-cache/) of the daemon, agents and gh
 ```
 
 Whenever the loop number reaches a multiple of `RECYCLE_EVERY_LOOPS` (10, set in
