@@ -162,21 +162,20 @@ dashboard 有兩個畫面：列表顯示所有 PR，詳情頁顯示單一個 PR 
 所有紀錄都寫在**你執行命令的那個**工作目錄底下，通常就是放了一堆 repo 的那個父目錄：
 
 ```
-.tmp/auto-review-pr-dashboard/
+.tmp/pr-react-bot/
 ├── daemon.json                 # 現任 daemon 中繼資料與 socket 位置
 ├── daemon.log                  # daemon 診斷
 ├── state.json                  # run 設定 + 目前 loop 序號（重啟後接著編號）
 ├── loops/loop-0003.json        # 每輪紀錄:判決、狀態、貼文 diff、時間
-└── logs/loop-0003/owner__repo__7.log
+├── logs/loop-0003/owner__repo__7.log
+└── tmp/                        # daemon、agent、gh 的 TMPDIR（npm、node 暫存）
 ```
 
-loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數，daemon 就會換班一次，
-把工作交給一個新的 daemon。換班時會清空整個 `.tmp/`，連別的工具放在裡面的檔案也一起刪掉，
-這樣 `loops/` 和 `daemon.log` 才不會一直長大。重啟後序號會接著編，所以兩次清理之間最多
-10 輪，不一定是這個 daemon 自己跑滿 10 輪。狀態列會用 `cleaned N×` 顯示清過幾次。
-
-兩次換班之間，`logs/` 只留**最新的 10 個 loop 目錄**（是 10 輪，不是 10 小時）。
-想多留一點，就改 `store.py` 裡的 `MAX_KEPT_LOOP_DIRS`。
+loop 序號每到 `RECYCLE_EVERY_LOOPS`（10，常數在 `server.py`）的倍數，daemon 就換班給新的
+daemon，並清空整個 `.tmp/`，連別的工具的檔案也一起刪，`loops/` 和 `daemon.log`
+才不會一直長大。`state.json` 會寫回去，所以重啟後序號接著編，兩次清理之間最多 10 輪。
+狀態列用 `cleaned N×` 顯示清過幾次。兩次換班之間，`logs/` 只留**最新的 10 個 loop
+目錄**（10 輪，不是 10 小時），想多留就改 `store.py` 的 `MAX_KEPT_LOOP_DIRS`。
 
 ## 幾件事要先知道
 

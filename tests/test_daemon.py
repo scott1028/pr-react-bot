@@ -40,7 +40,7 @@ from pr_react_bot.daemon import (
     start_daemon,
 )
 from pr_react_bot.server import RECYCLE_EVERY_LOOPS, SessionServer
-from pr_react_bot.store import Store
+from pr_react_bot.store import DEFAULT_BASE_DIR, Store
 from tests import runtime_isolation
 from tests.runtime_isolation import kill_agent
 
@@ -891,7 +891,7 @@ class WorkspaceListingTestCase(unittest.IsolatedAsyncioTestCase):
     def test_stale_daemon_metadata_is_not_listed(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             workspace_cwd = Path(temporary_directory).resolve()
-            store = Store(workspace_cwd / ".tmp/auto-review-pr-dashboard")
+            store = Store(workspace_cwd / DEFAULT_BASE_DIR)
             store.prepare()
             # A pid this process can never own, so no /proc entry maps back to it.
             get_runtime_path(store).write_text(

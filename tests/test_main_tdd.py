@@ -43,7 +43,7 @@ class StartRefusalTest(MainTestCase):
 
     def test_a_permission_error_is_one_line_not_a_traceback(self):
         self.start_daemon.side_effect = PermissionError(
-            13, "Permission denied", ".tmp/auto-review-pr-dashboard/daemon.log"
+            13, "Permission denied", ".tmp/pr-react-bot/daemon.log"
         )
         stderr = io.StringIO()
 

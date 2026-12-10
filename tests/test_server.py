@@ -476,7 +476,10 @@ class SessionServerTestCase(unittest.IsolatedAsyncioTestCase):
         store.prepare()
         other_tool_file = base_dir.parent / "other-tool.md"
         other_tool_file.write_text("not ours, still cleared", encoding="utf-8")
-        (store.loops_dir / "loop-0004.json").write_text("{}", encoding="utf-8")
+        loop_path = store.loops_dir / "loop-0004.json"
+        loop_path.write_text("{}", encoding="utf-8")
+        npm_cache_dir = store.tmp_dir / "npm-cache"
+        npm_cache_dir.mkdir()
         self.session_server.store = store
         self.fake_runner.is_recycle_requested = True
         reader, _writer = await self.attach()
@@ -488,7 +491,8 @@ class SessionServerTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.read_message(reader))["type"], "recycling")
         # The whole .tmp/ is in scope, other tools' files and our own records alike.
         self.assertFalse(other_tool_file.exists())
-        self.assertFalse(base_dir.exists())
+        self.assertFalse(loop_path.exists())
+        self.assertFalse(npm_cache_dir.exists())
         self.assertEqual(start_daemon_locked.call_args.args, (self.config, store))
         handoff = start_daemon_locked.call_args.kwargs["handoff"]
         self.assertEqual(handoff["loop_index"], 4)
@@ -496,6 +500,18 @@ class SessionServerTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(handoff["paused"])
         self.assertGreater(handoff["next_run_at"], time.time())
         self.assertEqual(handoff["record"], self.fake_runner.record.to_dict())
+
+    async def test_recycle_keeps_state_json_so_loop_numbers_continue(self):
+        store = Store(self.socket_path.parent / ".tmp" / "pr-react-bot")
+        store.save_state(self.config, self.fake_runner.loop_index)
+        self.session_server.store = store
+        self.fake_runner.is_recycle_requested = True
+
+        with patch.object(server, "_start_daemon_locked"):
+            await self.session_server._recycle()
+
+        # A quit before the next loop starts must not restart the numbering at 1.
+        self.assertEqual(store.load_loop_index(), 4)
 
     async def test_recycle_leaves_a_base_dir_that_is_not_under_tmp_alone(self):
         self.store.prepare()

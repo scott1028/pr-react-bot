@@ -189,20 +189,21 @@ Everything is written under **the working directory you ran the command in**, us
 parent directory that holds all your repos:
 
 ```
-.tmp/auto-review-pr-dashboard/
+.tmp/pr-react-bot/
 ├── daemon.json                 # current daemon metadata and socket location
 ├── daemon.log                  # daemon diagnostics
 ├── state.json                  # run config + current loop number (a restart continues it)
 ├── loops/loop-0003.json        # per-round record: verdicts, states, post diffs, times
-└── logs/loop-0003/owner__repo__7.log
+├── logs/loop-0003/owner__repo__7.log
+└── tmp/                        # TMPDIR of the daemon, agents and gh (npm, node temp files)
 ```
 
 Whenever the loop number reaches a multiple of `RECYCLE_EVERY_LOOPS` (10, set in
 `server.py`), the daemon changes shifts, handing its work to a fresh daemon. A shift
 change wipes the whole `.tmp/`, including files other tools left there, which keeps
-`loops/` and `daemon.log` from growing forever. Loop numbers continue after a restart, so
-there are at most 10 rounds between two cleanups, not always 10 rounds of one daemon. The
-status bar counts these wipes as `cleaned N×`.
+`loops/` and `daemon.log` from growing forever. `state.json` is written back, so loop
+numbers continue after a restart, and there are at most 10 rounds between two cleanups.
+The status bar counts these wipes as `cleaned N×`.
 
 Between shift changes, `logs/` keeps only **the 10 most recent loop directories** (that's
 10 rounds, not 10 hours). To keep more, change `MAX_KEPT_LOOP_DIRS` in `store.py`.

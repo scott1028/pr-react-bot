@@ -55,7 +55,7 @@ uninstall:
 	rm -rf $(SOCKET_DIR)
 	@echo
 	@echo "note: open shells keep the function until they restart (unset -f $(NAME) clears it)"
-	@echo "      review artifacts under .tmp/auto-review-pr-dashboard/ are left alone; 'make clean' removes .venv"
+	@echo "      review artifacts under .tmp/pr-react-bot/ are left alone; 'make clean' removes .venv"
 
 test:
 	$(UV) run $(PYTHON) -m unittest discover -s tests

@@ -34,7 +34,7 @@ Bot 從目前目錄讀取 `prompt.md`，並把審查狀態寫到同一個目錄�
 |-- prompt.md
 |-- start-pr-react-bot.sh
 |-- cron.log
-`-- .tmp/auto-review-pr-dashboard/
+`-- .tmp/pr-react-bot/
     `-- daemon.log
 ```
 
@@ -120,7 +120,7 @@ tmux attach -t pr-react-bot
 |---|---|
 | 沒有 tmux 工作階段 | 查 `crontab -l`、cron 服務狀態和 `~/workspace/reviewing/cron.log`。 |
 | tmux 有畫面，但 Bot 沒啟動 | 看窗格內的錯誤，確認 `prompt.md`、`PATH`、`gh` 登入和 `pr-discover`。若是開機時網路還沒好，調長等待時間後再試。 |
-| Bot 啟動後退出 | 查工作目錄下的 `.tmp/auto-review-pr-dashboard/daemon.log`。 |
+| Bot 啟動後退出 | 查工作目錄下的 `.tmp/pr-react-bot/daemon.log`。 |
 
 要關閉開機自啟，從 `crontab -e` 移除該行，再到 dashboard 按 `q` 並確認停止現有 daemon。
 更多操作細節見 [使用指南](guide.md)。

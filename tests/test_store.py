@@ -1,4 +1,4 @@
-"""Store: what a later run reads back from .tmp/auto-review-pr-dashboard/."""
+"""Store: what a later run reads back from .tmp/pr-react-bot/."""
 
 import sys
 import tempfile

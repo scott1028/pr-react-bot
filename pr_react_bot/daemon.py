@@ -317,6 +317,8 @@ def _start_daemon_locked(
         if existing_python_path
         else package_root
     )
+    # Absolute (agents cd into repos); recycling wipes the temp files written here.
+    child_env["TMPDIR"] = str(store.tmp_dir.resolve())
     with log_path.open("ab") as daemon_log:
         try:
             process = subprocess.Popen(

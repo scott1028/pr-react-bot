@@ -9,7 +9,7 @@ import time
 import unittest
 from contextlib import suppress
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -127,6 +127,31 @@ class SecondDaemonTestCase(unittest.TestCase):
                 self.pids.append(started.pid)
 
         self.assertIsNone(started, "started in another user's working directory")
+
+
+class DaemonTmpdirTestCase(unittest.TestCase):
+    def setUp(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        previous_cwd = Path.cwd()
+        os.chdir(temporary_directory.name)
+        self.addCleanup(os.chdir, previous_cwd)
+        self.workspace = Path(temporary_directory.name).resolve()
+
+    def test_the_daemon_gets_a_tmpdir_inside_its_records(self):
+        exited_process = MagicMock()
+        exited_process.poll.return_value = 0
+
+        with patch.object(
+            daemon.subprocess, "Popen", return_value=exited_process
+        ) as popen:
+            with self.assertRaises(SessionError):
+                start_daemon(RunConfig("codex", "review"), Store())
+
+        tmpdir = popen.call_args.kwargs["env"].get("TMPDIR")
+        self.assertEqual(tmpdir, str(self.workspace / ".tmp/pr-react-bot/tmp"))
+        self.assertTrue(Path(tmpdir).is_absolute())
+        self.assertTrue(Path(tmpdir).is_dir())
 
 
 class RecycleSocketPathTestCase(unittest.IsolatedAsyncioTestCase):

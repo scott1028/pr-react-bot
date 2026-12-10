@@ -46,7 +46,7 @@ shell function 就是所謂的 wrapper，它會用 `BASH_FUNC_<name>%%` 把你�
 |---|---|
 | `make` | 跑 `uv sync`，只把依賴裝進本地的 `.venv` |
 | `make install` | 裝 CLI 和 shell wrapper。重裝（用這個或其他方式）前，先在 dashboard 按 `q` 停掉 daemon：還在跑的 daemon 是舊程式，下次換班會用新裝的檔案開接班的 daemon，對不上的話換班就會失敗，daemon 也跟著結束，原因寫在 `daemon.log` |
-| `make uninstall` | 移除上面兩樣，連 daemon 的 socket 目錄一起刪。daemon 還在跑的話它會拒絕，請先在 dashboard 按 `q` 或跑 `pr-react-bot --kill-all`，或加 `FORCE=1` 強制執行。它不會動 `.tmp/auto-review-pr-dashboard/`；symlink 也只有在還指向這個 repo 時才刪 |
+| `make uninstall` | 移除上面兩樣，連 daemon 的 socket 目錄一起刪。daemon 還在跑的話它會拒絕，請先在 dashboard 按 `q` 或跑 `pr-react-bot --kill-all`，或加 `FORCE=1` 強制執行。它不會動 `.tmp/pr-react-bot/`；symlink 也只有在還指向這個 repo 時才刪 |
 | `make test` | 在 uv 環境裡跑測試 |
 | `make clean` | 刪掉 `.venv`、`__pycache__` 和產生出來的 `requirements.txt` |
 | `make requirements` | 選用：從 `uv.lock` 產生版本鎖死的 `requirements.txt` |
@@ -74,7 +74,7 @@ make -C references/pr-discover install
 | shell wrapper | `~/.bashrc.d/pr-review-bot` | `~/.bashrc.d/pr-react-bot` |
 | socket 目錄 | `/tmp/auto-review-pr-dashboard-<uid>/` | `/tmp/pr-react-bot-<uid>/` |
 | Releases 檔名 | `pr-review-bot-<version>-…` | `pr-react-bot-<version>-…` |
-| 工作目錄的紀錄 | `.tmp/auto-review-pr-dashboard/` | 不變，新版接著用 |
+| 工作目錄的紀錄 | `.tmp/auto-review-pr-dashboard/` | `.tmp/pr-react-bot/`。舊目錄不搬，下次換班清掉；loop 序號從 1 重新開始 |
 
 用 `make install` 裝的，在還沒 `git pull` 的舊 repo 裡依序執行：
 
@@ -168,7 +168,7 @@ socket 所在的目錄權限是 `0700`。旁邊有一個 `.lock`，讓同時發�
 能不能啟動，在跑 `pr-discover` 的 preflight 之前就會先查，被拒絕就不用等探索跑完；拿到
 `.lock` 之後還會再查一次。這三種情況會拒絕：這個目錄的 socket 還連得上；目錄裡
 `daemon.json` 記的 socket 還連得上（例如換了路徑寫法，或舊版在 `TMPDIR` 開的 daemon），
-這時會印出它的 pid；`.tmp/auto-review-pr-dashboard/` 屬於別的使用者。只有第一種可以直接
+這時會印出它的 pid；`.tmp/pr-react-bot/` 屬於別的使用者。只有第一種可以直接
 `--resume`。socket 不放 `TMPDIR`，是因為各個 shell 的 `TMPDIR` 可能不一樣，macOS 的
 `TMPDIR` 又長到會讓 socket 路徑超過 104 bytes 的上限。
 
@@ -186,8 +186,9 @@ TUI 接上時要先握手確認（handshake），daemon 會核對 protocol versi
 daemon 會回錯誤，那一列就顯示 `-`。按 `enter` 進入某個 bot 時才真的握手接上，這時跟
 `--resume` 一樣，會把別處開著的 dashboard 擠掉。
 
-換班時，`run_forever` 會返回。舊 daemon 先拿住 `.lock`，清空 `.tmp/`，再把 loop 狀態從
-stdin 交給接班的新 daemon。TUI 會等 `daemon.json` 出現新的 `run_id`，再自動接上去。
+換班時，`run_forever` 會返回。舊 daemon 先拿住 `.lock`，清空 `.tmp/`（`state.json`
+會寫回去），再把 loop 狀態從 stdin 交給接班的新 daemon。TUI 會等 `daemon.json` 出現新的
+`run_id`，再自動接上去。
 
 ## 限制和特殊情況
 

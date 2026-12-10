@@ -3,7 +3,7 @@
 One client at a time; every state change pushes a full snapshot, so a client
 that missed messages resyncs without any diffing logic. Every
 RECYCLE_EVERY_LOOPS loops the server hands the loop to a fresh daemon and
-wipes `.tmp/` on the way.
+wipes `.tmp/` except `state.json` on the way.
 """
 
 from __future__ import annotations
@@ -38,8 +38,9 @@ from .models import LoopRecord
 from .runner import TERMINATE_GRACE_SEC, LoopRunner, get_is_group_alive
 from .store import Store
 
-# Every Nth loop the daemon restarts itself and wipes .tmp/, which is what keeps
-# loops/*.json and daemon.log bounded without a retention mechanism of its own.
+# Every Nth loop the daemon restarts itself and wipes .tmp/, writing state.json back.
+# The wipe is what keeps loops/*.json and daemon.log bounded without a retention
+# mechanism of its own.
 RECYCLE_EVERY_LOOPS = 10
 
 
@@ -357,7 +358,7 @@ class SessionServer:
         )
 
     async def _recycle(self) -> None:
-        """Hand the loop to a fresh daemon, wiping `.tmp/` on the way."""
+        """Hand the loop to a fresh daemon, wiping `.tmp/` except `state.json`."""
         self._send_to_client(
             {
                 "type": "recycling",
@@ -392,6 +393,9 @@ class SessionServer:
                             child.unlink(missing_ok=True)
                     except OSError:
                         continue
+                # A failed write must not keep the successor from starting.
+                with suppress(OSError):
+                    self.store.save_state(self.config, self.runner.loop_index)
 
             handoff = {
                 "loop_index": self.runner.loop_index,

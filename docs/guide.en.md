@@ -48,7 +48,7 @@ Every make target:
 |---|---|
 | `make` | runs `uv sync`: dependencies only, into the local `.venv` |
 | `make install` | installs the CLI and the shell wrapper. Before this or any other reinstall, press `q` in the dashboard to stop the daemon: a running daemon keeps its old code, its next shift change starts the successor from the newly installed files, and if the two don't fit, the shift change fails and the daemon ends, with the reason in `daemon.log` |
-| `make uninstall` | removes both, including the daemon socket directory. It refuses while the daemon is running, so press `q` in the dashboard or run `pr-react-bot --kill-all` first, or force it with `FORCE=1`. It leaves `.tmp/auto-review-pr-dashboard/` alone, and removes the symlink only if it still points at this repo |
+| `make uninstall` | removes both, including the daemon socket directory. It refuses while the daemon is running, so press `q` in the dashboard or run `pr-react-bot --kill-all` first, or force it with `FORCE=1`. It leaves `.tmp/pr-react-bot/` alone, and removes the symlink only if it still points at this repo |
 | `make test` | runs the tests in the uv environment |
 | `make clean` | removes `.venv`, `__pycache__`, and the generated `requirements.txt` |
 | `make requirements` | optional: generates a pinned `requirements.txt` from `uv.lock` |
@@ -76,7 +76,7 @@ installed it before, switch over once with this section.
 | Shell wrapper | `~/.bashrc.d/pr-review-bot` | `~/.bashrc.d/pr-react-bot` |
 | Socket directory | `/tmp/auto-review-pr-dashboard-<uid>/` | `/tmp/pr-react-bot-<uid>/` |
 | Releases file names | `pr-review-bot-<version>-…` | `pr-react-bot-<version>-…` |
-| Records in the working directory | `.tmp/auto-review-pr-dashboard/` | unchanged; the new version keeps using them |
+| Records in the working directory | `.tmp/auto-review-pr-dashboard/` | `.tmp/pr-react-bot/`. The old directory is not moved and goes at the next shift change; loop numbers restart at 1 |
 
 Installed with `make install`? Run these in order in your old repo, before `git pull`:
 
@@ -188,7 +188,7 @@ start doesn't wait for discovery, and checked again once it holds `.lock`. It is
 when this directory's socket still answers; when the socket recorded in the directory's
 `daemon.json` still answers (a different spelling of the path, or a daemon an older
 version opened under `TMPDIR`), with that daemon's pid in the message; or when
-`.tmp/auto-review-pr-dashboard/` belongs to another user. Only the first can simply
+`.tmp/pr-react-bot/` belongs to another user. Only the first can simply
 `--resume`. The socket stays out of `TMPDIR` because shells can disagree on it, and
 macOS's is long enough to push a socket path past the 104-byte limit.
 
@@ -208,9 +208,9 @@ with one snapshot and closes the connection without making it the client. A daem
 than this feature answers with an error, and its row shows `-`. Pressing `enter` on a bot
 is what really attaches, so, like `--resume`, it replaces a dashboard open elsewhere.
 
-At a shift change, `run_forever` returns. The old daemon takes `.lock`, clears `.tmp/`,
-and hands the loop state to its successor via stdin. The TUI waits for a new `run_id` in
-`daemon.json`, then reattaches on its own.
+At a shift change, `run_forever` returns. The old daemon takes `.lock`, clears `.tmp/`
+(writing `state.json` back), and hands the loop state to its successor via stdin. The TUI
+waits for a new `run_id` in `daemon.json`, then reattaches on its own.
 
 ## Limits and edge cases
 

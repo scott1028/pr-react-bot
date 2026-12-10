@@ -1,4 +1,4 @@
-"""Persistence under `.tmp/auto-review-pr-dashboard/` in the current working directory.
+"""Persistence under `.tmp/pr-react-bot/` in the current working directory.
 
 Working files stay inside the cwd, per the review-pr-branches skill's working file
 location rule - the cwd is usually a plain multi-repo parent directory.
@@ -14,8 +14,7 @@ from pathlib import Path
 from .config import RunConfig
 from .models import LoopRecord, PrItem
 
-# Keep existing review history available across the app rename.
-DEFAULT_BASE_DIR = Path(".tmp/auto-review-pr-dashboard")
+DEFAULT_BASE_DIR = Path(".tmp/pr-react-bot")
 # Counted in loops, not hours: a loop lasts as long as its PRs take to review, and
 # --interval only spaces loops apart, so no setting maps to a real time span. At
 # the default 60min interval with short loops this is roughly 10 hours.
@@ -27,10 +26,12 @@ class Store:
         self.base_dir = Path(base_dir)
         self.loops_dir = self.base_dir / "loops"
         self.logs_dir = self.base_dir / "logs"
+        self.tmp_dir = self.base_dir / "tmp"
 
     def prepare(self) -> None:
         self.loops_dir.mkdir(parents=True, exist_ok=True)
         self.logs_dir.mkdir(parents=True, exist_ok=True)
+        self.tmp_dir.mkdir(parents=True, exist_ok=True)
 
     def save_state(self, config: RunConfig, loop_index: int) -> None:
         self.prepare()
