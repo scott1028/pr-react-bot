@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import os
 import sys
 import time
@@ -80,6 +81,15 @@ def get_parser() -> argparse.ArgumentParser:
         epilog=USAGE_EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    # Matches the release tag; the commit exists only in builds that write _build.py.
+    version = f"v{importlib.metadata.version('pr-react-bot')}"
+    try:
+        from ._build import COMMIT
+
+        version = f"{version}-{COMMIT}"
+    except ImportError:
+        pass
+    parser.add_argument("--version", action="version", version=version)
     parser.add_argument(
         "ai_cli",
         nargs="?",

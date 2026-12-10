@@ -78,6 +78,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.2.0
+      - name: Write build commit
+        # --version prints it; the smoke test checks it against the tag.
+        run: echo "COMMIT = \"${GITHUB_SHA::8}\"" > pr_react_bot/_build.py
       - run: uv build --wheel
       - name: Prepare recipe
         run: |
@@ -140,7 +143,10 @@ jobs:
         env:
           # The runner may have no FUSE.
           APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: ./"$APPIMAGE" --help
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          ./"$APPIMAGE" --help
+          test "$(./"$APPIMAGE" --version)" = "$RELEASE_TAG"
       - uses: actions/upload-artifact@v7
         with:
           name: appimage-${{ matrix.runner }}
@@ -159,6 +165,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.2.0
+      - name: Write build commit
+        # --version prints it; the smoke test checks it against the tag.
+        run: echo "COMMIT = \"${GITHUB_SHA::8}\"" > pr_react_bot/_build.py
       - run: uv build --wheel
       - name: Download standalone Python
         env:
@@ -186,7 +195,11 @@ jobs:
           mv python bundle/python
           tar czf "pr-react-bot-${RELEASE_TAG#v}-macos-${{ matrix.arch }}.tar.gz" -C bundle .
       - name: Smoke test
-        run: ./bundle/bin/pr-react-bot --help
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          ./bundle/bin/pr-react-bot --help
+          test "$(./bundle/bin/pr-react-bot --version)" = "$RELEASE_TAG"
       - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}

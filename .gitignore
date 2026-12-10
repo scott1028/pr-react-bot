@@ -10,3 +10,6 @@ __pycache__/
 /requirements.txt
 /references/*
 !/references/pr-discover
+
+# Build commit, written by make install and the release workflow.
+/pr_react_bot/_build.py

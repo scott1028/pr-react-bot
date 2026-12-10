@@ -26,8 +26,14 @@ requirements:
 	@echo "wrote requirements.txt from uv.lock - generated, do not commit"
 
 # The CLI itself, plus the shell wrapper that exports a bash-function ai_cli.
+# _build.py carries the commit into the install for --version, then is removed.
 install:
-	$(UV) tool install --force .
+	@if commit=$$(git rev-parse HEAD 2>/dev/null); then \
+		echo "COMMIT = \"$${commit::8}\"" > pr_react_bot/_build.py; \
+	fi; \
+	$(UV) tool install --force .; status=$$?; \
+	rm -f pr_react_bot/_build.py; \
+	exit $$status
 	mkdir -p $(BASHRC_D)
 	ln -sfn $(WRAPPER_SRC) $(WRAPPER_LINK)
 	@echo

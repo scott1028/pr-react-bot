@@ -14,5 +14,9 @@ pr-react-bot = "pr_react_bot.__main__:main"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+# _build.py is gitignored, which hatchling skips unless listed here.
+[tool.hatch.build]
+artifacts = ["pr_react_bot/_build.py"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["pr_react_bot"]

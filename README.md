@@ -66,7 +66,7 @@ pr-react-bot -a | -l | --kill <dir>... | --kill-all
   -a, --all           打開總 dashboard：列出你所有的 bot，enter 進入、← 回來
   --kill DIR          停掉 DIR 這個工作目錄的 daemon(可重複;跟按 q 一樣,但不會先問)
   --kill-all          停掉你所有的 daemon(同上)
-  -h, --help          印出完整說明和範例
+  -h, --help          印出完整說明和範例;--version 印出版本 v<版本>-<commit>
   -- ARGS...          把 ARGS 塞給 <ai_cli>:內建 flag 之後、prompt 之前
 
 pr-react-bot codex --repo-url owner/repo --author <login> --dry-run

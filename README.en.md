@@ -75,7 +75,7 @@ pr-react-bot -a | -l | --kill <dir>... | --kill-all
   -a, --all           open the bot list: every bot you run; enter opens one, ← comes back
   --kill DIR          stop the daemon of working dir DIR (repeatable; like q, but never asks)
   --kill-all          stop every daemon you run (same)
-  -h, --help          print the full help and examples
+  -h, --help          print the full help and examples; --version prints v<version>-<commit>
   -- ARGS...          pass ARGS to <ai_cli>: after built-in flags, before the prompt
 
 pr-react-bot codex --repo-url owner/repo --author <login> --dry-run
