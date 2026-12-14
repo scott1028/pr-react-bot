@@ -65,6 +65,9 @@ pr-react-bot -a | -l | --kill <dir>... | --kill-all
   --pr-url URL               review only this PR (repeatable; no --author needed)
   --author LOGIN             filter by author (repeatable)
   --reviewer LOGIN           filter by reviewer (repeatable)
+  --pr-discover-exclude-branch PATTERN
+                             skip PRs whose head branch fully matches PATTERN; only * is a
+                             wildcard (repeatable; e.g. 'TDZ-*'; --pr-url PRs are always kept)
 
   --interval MIN      minutes between loop rounds (default: 60)
   --pr-timeout MIN    kill one PR's AI process after this many minutes (default: 30)

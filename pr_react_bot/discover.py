@@ -48,6 +48,8 @@ def get_discover_args(config: RunConfig) -> list[str]:
         args += ["--author", author]
     for reviewer in config.reviewers:
         args += ["--reviewer", reviewer]
+    for pattern in config.pr_discover_exclude_branches:
+        args += ["--exclude-branch", pattern]
     return args
 
 

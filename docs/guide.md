@@ -118,6 +118,10 @@ rm -rf /tmp/auto-review-pr-dashboard-$(id -u)
      `review-requested:` 和 `reviewed-by:` 各查一次。
    - 同時給了 `--author` 和 `--reviewer` 的話，PR 要兩邊都符合；`--pr-url` 指定的 PR
      一律留下。
+   - `--pr-discover-exclude-branch PATTERN` 會原樣變成 `pr-discover --exclude-branch PATTERN`：
+     head branch 完整符合 PATTERN 的 PR 直接從結果拿掉，表上看不到。只有 `*` 是萬用字元，
+     其他字元照字面比對、分大小寫；`--pr-url` 指定的 PR 一律留下。PATH 上的 `pr-discover`
+     太舊、不認得這個 flag 時，啟動會停在範圍檢查。
    - `--dry-run` 的表和詳情頁上的 `matched:`，是它回報的 `matched_axes`，也就是哪些
      搜尋條件找到這個 PR。舊版的 `pr-discover` 沒有這個欄位，這一行就是空的（詳情頁
      顯示 `-`）。

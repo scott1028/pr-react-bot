@@ -126,3 +126,5 @@ class RunConfig:
     dry_run: bool = False
     ai_cli_args: list = field(default_factory=list)
     max_parallel: int = 1
+    # Default keeps a daemon.json saved before this field loadable on --resume.
+    pr_discover_exclude_branches: list = field(default_factory=list)

@@ -56,6 +56,9 @@ pr-react-bot -a | -l | --kill <dir>... | --kill-all
   --pr-url URL               只審這個 PR(可重複;不需要 --author)
   --author LOGIN             依作者過濾(可重複)
   --reviewer LOGIN           依審查者過濾(可重複)
+  --pr-discover-exclude-branch PATTERN
+                             head branch 完整符合 PATTERN 的 PR 不審;只有 * 是萬用字元
+                             (可重複;例:'TDZ-*';--pr-url 指定的 PR 一律保留)
 
   --interval MIN      兩輪 loop 間隔分鐘(預設:60)
   --pr-timeout MIN    一個 PR 的 AI process 跑超過這麼多分鐘就殺掉(預設:30)

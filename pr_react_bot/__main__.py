@@ -160,6 +160,15 @@ def get_parser() -> argparse.ArgumentParser:
         help="filter by reviewer login (optional; may be repeated)",
     )
     parser.add_argument(
+        "--pr-discover-exclude-branch",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="passed to pr-discover as --exclude-branch: skip PRs whose head branch "
+        "fully matches PATTERN; `*` is the only wildcard, e.g. 'TDZ-*' "
+        "(may be repeated; --pr-url PRs are always kept)",
+    )
+    parser.add_argument(
         "--interval",
         type=int,
         default=60,
@@ -290,6 +299,7 @@ def parse_args(argv: list[str] | None = None) -> RunConfig | None:
         dry_run=args.dry_run,
         ai_cli_args=ai_cli_args,
         max_parallel=args.parallel,
+        pr_discover_exclude_branches=args.pr_discover_exclude_branch,
     )
 
 
@@ -311,6 +321,7 @@ def print_dry_run(config: RunConfig) -> int:
     print(f"authors   : {', '.join(config.authors) or '(none)'}")
     print(f"reviewers : {', '.join(config.reviewers) or '(none)'}")
     print(f"urls      : {', '.join(config.urls) or '(none)'}")
+    print(f"excluded  : {', '.join(config.pr_discover_exclude_branches) or '(none)'}")
     print()
 
     items = LoopRunner(config, Store()).build_items()
