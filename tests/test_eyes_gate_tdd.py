@@ -1,17 +1,27 @@
-"""Eyes gate: count the comments, reviews, and inline comments carrying my eyes."""
+"""--gate eyes: a PR gets an agent only while a comment carries the gh login's eyes."""
 
+import io
 import json
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pr_react_bot import gate
+from pr_react_bot import __main__ as cli
+from pr_react_bot import gate, runner
+from pr_react_bot.app import DetailScreen
+from pr_react_bot.config import RunConfig
+from pr_react_bot.models import PrItem, PrState, SkipReason, Verdict
+from pr_react_bot.store import Store
+from tests.test_main import START
+from tests.test_runner import HEAD, make_found, make_snapshot
 
 MY_EYES = {"content": "EYES", "viewerHasReacted": True}
 MY_ROCKET = {"content": "ROCKET", "viewerHasReacted": True}
@@ -31,6 +41,21 @@ def get_connections(query):
 
 def get_flat_query(query):
     return " ".join(query.split())
+
+
+class GateConfigTest(unittest.TestCase):
+    def test_gate_defaults_to_marker_and_accepts_eyes(self):
+        self.assertEqual(cli.parse_args(START).gate, "marker")
+        self.assertEqual(cli.parse_args(START + ["--gate", "eyes"]).gate, "eyes")
+
+    def test_an_unknown_gate_is_refused(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.parse_args(START + ["--gate", "sha"])
+
+    def test_a_saved_config_without_the_field_still_loads(self):
+        # daemon.json written before this flag existed.
+        config = RunConfig(**{"ai_cli": "codex", "prompt": "p", "repos": ["o/r"]})
+        self.assertEqual(config.gate, "marker")
 
 
 class PendingEyesCountTest(unittest.TestCase):
@@ -138,6 +163,88 @@ class PendingEyesCountTest(unittest.TestCase):
 
         self.assertEqual(run_jq(issue_comments), ["C1"])
         self.assertEqual(run_jq(reviews), ["P2", "R3"])
+
+
+class EyesGateBuildItemsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = Store(Path(tmp.name) / "state")
+
+    def build_items(self, found, snapshots, eyes_counts, gate_mode="eyes"):
+        loop_runner = runner.LoopRunner(
+            RunConfig("codex-test-stub", "fix", repos=["o/r"], gate=gate_mode),
+            self.store,
+        )
+        with (
+            patch.object(runner, "discover_prs", return_value=found),
+            patch.object(gate, "get_gate_snapshot", side_effect=snapshots),
+            patch.object(
+                gate, "get_pending_eyes_count", side_effect=eyes_counts
+            ) as get_pending_eyes_count,
+        ):
+            items = loop_runner.build_items()
+        self.eyes_calls = [
+            call.args for call in get_pending_eyes_count.call_args_list
+        ]
+        return items
+
+    def test_pending_eyes_runs_even_when_the_marker_matches_head(self):
+        [item] = self.build_items([make_found(1)], [make_snapshot(HEAD)], [2])
+
+        self.assertEqual(item.verdict, Verdict.FULL)
+        self.assertEqual(item.state, PrState.QUEUED)
+        self.assertIsNone(item.skip_reason)
+        self.assertEqual(self.eyes_calls, [("o/r", 1)])
+
+    def test_marker_mode_still_skips_that_pr_without_an_eyes_check(self):
+        [item] = self.build_items(
+            [make_found(1)], [make_snapshot(HEAD)], [], gate_mode="marker"
+        )
+
+        self.assertEqual(item.state, PrState.SKIP)
+        self.assertEqual(item.skip_reason, SkipReason.HEAD_ALREADY_REVIEWED)
+        self.assertEqual(self.eyes_calls, [])
+
+    def test_no_pending_eyes_skips(self):
+        [item] = self.build_items([make_found(1)], [make_snapshot()], [0])
+
+        self.assertEqual(item.verdict, Verdict.SKIP)
+        self.assertEqual(item.state, PrState.SKIP)
+        self.assertEqual(item.skip_reason, SkipReason.NO_PENDING_EYES)
+
+    def test_an_eyes_check_failure_fails_only_that_pr(self):
+        items = self.build_items(
+            [make_found(1), make_found(2)],
+            [make_snapshot(), make_snapshot()],
+            [gate.GhError(NO_REPO_ERROR), 1],
+        )
+
+        self.assertEqual(items[0].state, PrState.FAILED)
+        self.assertEqual(items[0].verdict, Verdict.UNKNOWN)
+        self.assertEqual(items[0].error, f"eyes check failed: {NO_REPO_ERROR}")
+        self.assertEqual(items[0].title, "pr title")
+        self.assertEqual(items[1].state, PrState.QUEUED)
+
+    def test_a_draft_is_skipped_without_an_eyes_check(self):
+        [item] = self.build_items(
+            [make_found(1, SkipReason.DRAFT)], [make_snapshot()], []
+        )
+
+        self.assertEqual(item.skip_reason, SkipReason.DRAFT)
+        self.assertEqual(self.eyes_calls, [])
+
+
+class NoPendingEyesTextTest(unittest.TestCase):
+    def test_detail_says_why_no_agent_started(self):
+        item = PrItem("o/r", 1, "u", "t", "me", HEAD)
+        item.state = PrState.SKIP
+        item.verdict = Verdict.SKIP
+        item.skip_reason = SkipReason.NO_PENDING_EYES
+
+        reason = DetailScreen(item.key).get_no_change_reason(item)
+
+        self.assertIn("no comment carries your eyes reaction", str(reason))
 
 
 if __name__ == "__main__":
