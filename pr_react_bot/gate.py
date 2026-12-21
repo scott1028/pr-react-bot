@@ -33,7 +33,9 @@ class GhError(RuntimeError):
     """A gh call failed, timed out, or returned output we cannot use."""
 
 
-def run_gh(args: list[str]) -> str:
+def run_gh(args: list[str], label: str | None = None) -> str:
+    """`label` stands in for the args in error text, e.g. to hide a long query."""
+    command = label or " ".join(args)
     try:
         process = subprocess.run(
             ["gh", *args],
@@ -47,12 +49,12 @@ def run_gh(args: list[str]) -> str:
         raise GhError(f"cannot run gh: {error}") from error
     except subprocess.TimeoutExpired as error:
         raise GhError(
-            f"gh {' '.join(args)} timed out after {GH_TIMEOUT_SEC}s"
+            f"gh {command} timed out after {GH_TIMEOUT_SEC}s"
         ) from error
     if process.returncode != 0:
         detail = (process.stderr or process.stdout).strip().splitlines()
         raise GhError(
-            f"gh {' '.join(args)} failed: {detail[-1] if detail else 'no output'}"
+            f"gh {command} failed: {detail[-1] if detail else 'no output'}"
         )
     return process.stdout
 
@@ -108,6 +110,61 @@ def get_gate_snapshot(url: str) -> GateSnapshot:
         head_sha=payload.get("headRefOid", ""),
         marker_sha=get_marker_sha(bodies),
     )
+
+
+# Same two queries as the fix-pr skill's Detect step; change them together.
+# Not timelineItems: a review that only replies to an existing thread is missing
+# from the timeline, and so would its eyes.
+EYES_QUERY_TEMPLATE = """
+query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      %s(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { %s }
+      }
+    }
+  }
+}"""
+MARK_FIELDS = "id reactionGroups { content viewerHasReacted }"
+EYES_QUERIES = {
+    "comments": EYES_QUERY_TEMPLATE % ("comments", MARK_FIELDS),
+    "reviews": EYES_QUERY_TEMPLATE
+    % ("reviews", f"{MARK_FIELDS} comments(first: 100) {{ nodes {{ {MARK_FIELDS} }} }}"),
+}
+# One line per issue comment, review, or inline comment carrying my eyes.
+MY_EYES_JQ = (
+    ".data.repository.pullRequest[].nodes[] | ., .comments.nodes[]?"
+    ' | select(any(.reactionGroups[]?; .content == "EYES" and .viewerHasReacted))'
+    " | .id"
+)
+
+
+def get_pending_eyes_count(repo: str, number: int) -> int:
+    """How many comments, reviews, and inline comments carry the gh login's eyes."""
+    owner, name = repo.split("/", 1)
+    count = 0
+    for connection, query in EYES_QUERIES.items():
+        output = run_gh(
+            [
+                "api",
+                "graphql",
+                "--paginate",
+                "-f",
+                f"owner={owner}",
+                "-f",
+                f"repo={name}",
+                "-F",
+                f"number={number}",
+                "-f",
+                f"query={query}",
+                "--jq",
+                MY_EYES_JQ,
+            ],
+            label=f"api graphql ({connection} query)",
+        )
+        count += len(output.split())
+    return count
 
 
 def _paginated(args: list[str]) -> list[dict]:

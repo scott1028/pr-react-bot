@@ -366,6 +366,8 @@ class DetailScreen(Screen):
                 return Text("Skip: Draft PR; no agent started, nothing posted.", style="dim")
             if item.skip_reason is SkipReason.WIP_TITLE:
                 return Text("Skip: WIP title; no agent started, nothing posted.", style="dim")
+            if item.skip_reason is SkipReason.NO_PENDING_EYES:
+                return Text("Skip: no comment carries your eyes reaction; no agent started, nothing posted.", style="dim")
             return Text("Skip: head SHA matches the last marker; no agent started, nothing posted.", style="dim")
         if item.state is PrState.CANCELLED:
             return Text("Cancelled: nothing was posted before the agent stopped.", style="magenta")

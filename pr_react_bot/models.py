@@ -33,6 +33,7 @@ class SkipReason(str, Enum):
     DRAFT = "draft"
     WIP_TITLE = "wip-title"
     HEAD_ALREADY_REVIEWED = "head-already-reviewed"
+    NO_PENDING_EYES = "no-pending-eyes"
 
 
 TERMINAL_STATES = (PrState.DONE, PrState.FAILED, PrState.SKIP)

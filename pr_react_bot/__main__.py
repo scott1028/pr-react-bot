@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from .config import (
+    GATE_MODES,
     SUPPORTED_AI_CLIS,
     RunConfig,
     UnsupportedAiCliError,
@@ -169,6 +170,14 @@ def get_parser() -> argparse.ArgumentParser:
         "(may be repeated; --pr-url PRs are always kept)",
     )
     parser.add_argument(
+        "--gate",
+        choices=GATE_MODES,
+        default="marker",
+        help="which PRs get an agent: marker = head SHA differs from the last "
+        "review marker (default); eyes = a comment, review, or inline comment "
+        "carries the gh login's eyes reaction, whatever the head SHA",
+    )
+    parser.add_argument(
         "--interval",
         type=int,
         default=60,
@@ -300,6 +309,7 @@ def parse_args(argv: list[str] | None = None) -> RunConfig | None:
         ai_cli_args=ai_cli_args,
         max_parallel=args.parallel,
         pr_discover_exclude_branches=args.pr_discover_exclude_branch,
+        gate=args.gate,
     )
 
 

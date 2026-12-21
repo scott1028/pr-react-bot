@@ -266,7 +266,7 @@ class LoopRunner:
         discovered = discover_prs(self.config)
         items = []
         for done, found in enumerate(discovered, start=1):
-            item = _build_gated_item(found)
+            item = _build_gated_item(found, self.config.gate)
             items.append(item)
             self.emit("discovery_progress", done, len(discovered), item)
         return items
@@ -753,7 +753,7 @@ class LoopRunner:
             pass
 
 
-def _build_gated_item(found: DiscoveredPr) -> PrItem:
+def _build_gated_item(found: DiscoveredPr, gate_mode: str) -> PrItem:
     item = PrItem(
         repo=found.repo,
         number=found.number,
@@ -788,10 +788,31 @@ def _build_gated_item(found: DiscoveredPr) -> PrItem:
         item.skip_reason = found.skip_reason
         return item
 
+    if gate_mode == "eyes":
+        return _apply_eyes_gate(item)
+
     item.verdict = gate.decide_verdict(snapshot.head_sha, snapshot.marker_sha)
     if item.verdict is Verdict.SKIP:
         item.state = PrState.SKIP
         item.skip_reason = SkipReason.HEAD_ALREADY_REVIEWED
+    return item
+
+
+def _apply_eyes_gate(item: PrItem) -> PrItem:
+    """Run while any comment carries my eyes, whatever the head SHA and marker."""
+    try:
+        pending_count = gate.get_pending_eyes_count(item.repo, item.number)
+    except gate.GhError as error:
+        item.state = PrState.FAILED
+        item.verdict = Verdict.UNKNOWN
+        item.error = f"eyes check failed: {error}"
+        return item
+    if pending_count:
+        item.verdict = Verdict.FULL
+        return item
+    item.verdict = Verdict.SKIP
+    item.state = PrState.SKIP
+    item.skip_reason = SkipReason.NO_PENDING_EYES
     return item
 
 
