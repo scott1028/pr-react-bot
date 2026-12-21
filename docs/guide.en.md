@@ -138,6 +138,10 @@ Every round follows the same four steps:
      marker: no marker means `Full`, a marker SHA that differs from the current head means
      `Incremental`, and a matching one means `Skip`. `Skip` PRs still show up; they just
      never get an agent.
+   - With `--gate eyes` the marker is ignored. Two `gh api graphql` queries read issue
+     comments and reviews (inline comments and thread replies included): any of them
+     carrying the gh login's eyes reaction means `Full`, none means `Skip`. A failed query
+     fails only that PR, as below.
    - When `gh pr view` fails for one PR, only that PR fails, and its verdict shows
      `Unknown`; a PR `pr-discover` already skipped stays skipped.
    - Each `gh` call gets `GH_TIMEOUT_SEC` (120s, in `gate.py`).

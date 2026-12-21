@@ -134,6 +134,9 @@ rm -rf /tmp/auto-review-pr-dashboard-$(id -u)
    - 其他的找出最新一則 `<!-- review-pr-branches: head=<sha> -->` marker：沒有 marker
      就是 `Full`，marker 的 SHA 跟現在的 head 不同就是 `Incremental`，相同就是 `Skip`。
      `Skip` 的 PR 一樣看得到，只是不會派 agent。
+   - 加了 `--gate eyes` 就不看 marker，改用兩個 `gh api graphql` 查 issue comment 和
+     review（含 inline comment 與 thread 回覆）：有任何一則帶 gh 帳號的 eyes 反應就是
+     `Full`，沒有就是 `Skip`。查詢失敗時，跟下面一樣只有那個 PR 變成 `failed`。
    - 某個 PR 的 `gh pr view` 失敗時，只有它變成 `failed`，判斷顯示 `Unknown`；
      `pr-discover` 已經跳過的 PR 則維持 skip。
    - 每個 `gh` 呼叫最多等 `GH_TIMEOUT_SEC`（120 秒，在 `gate.py`）。

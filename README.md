@@ -64,6 +64,7 @@ pr-react-bot -a | -l | --kill <dir>... | --kill-all
   --pr-timeout MIN    一個 PR 的 AI process 跑超過這麼多分鐘就殺掉(預設:30)
   --cooldown MIN      疑似撞到用量上限後等待分鐘(預設:30)
   --parallel N        同時最多審 N 個 PR(預設:1)
+  --gate marker|eyes  marker(預設):head 跟 marker 不同才派 agent;eyes:有留言帶你的 eyes 才派
   --dry-run           只探索、印判決表,不審任何 PR
   -l, --list          列出有活著 daemon 可續的工作目錄
   -a, --all           打開總 dashboard：列出你所有的 bot，enter 進入、← 回來
