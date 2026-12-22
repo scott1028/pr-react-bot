@@ -174,8 +174,19 @@ def get_parser() -> argparse.ArgumentParser:
         choices=GATE_MODES,
         default="marker",
         help="which PRs get an agent: marker = head SHA differs from the last "
-        "review marker (default); eyes = a comment, review, or inline comment "
-        "carries the gh login's eyes reaction, whatever the head SHA",
+        "review marker, or new discussion followed that review (default); eyes = a "
+        "comment, review, or inline comment carries the gh login's eyes reaction, "
+        "whatever the head SHA; pass = the gh login's review summary says "
+        "verdict=pass for the head SHA, and that login has no review decision of its "
+        "own on the PR",
+    )
+    parser.add_argument(
+        "--ignore-comment-author",
+        action="append",
+        default=[],
+        metavar="LOGIN",
+        help="--gate marker only: what LOGIN writes is not new discussion, e.g. a CI "
+        "account GitHub does not mark as a bot (case-insensitive; may be repeated)",
     )
     parser.add_argument(
         "--interval",
@@ -310,6 +321,7 @@ def parse_args(argv: list[str] | None = None) -> RunConfig | None:
         max_parallel=args.parallel,
         pr_discover_exclude_branches=args.pr_discover_exclude_branch,
         gate=args.gate,
+        ignore_comment_authors=args.ignore_comment_author,
     )
 
 
@@ -332,6 +344,7 @@ def print_dry_run(config: RunConfig) -> int:
     print(f"reviewers : {', '.join(config.reviewers) or '(none)'}")
     print(f"urls      : {', '.join(config.urls) or '(none)'}")
     print(f"excluded  : {', '.join(config.pr_discover_exclude_branches) or '(none)'}")
+    print(f"ignored   : {', '.join(config.ignore_comment_authors) or '(none)'}")
     print()
 
     items = LoopRunner(config, Store()).build_items()

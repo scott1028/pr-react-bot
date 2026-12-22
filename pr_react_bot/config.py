@@ -113,8 +113,10 @@ def get_is_usage_limit(output_tail):
 
 
 # How a PR earns an agent: `marker` compares the head SHA with the last review
-# marker; `eyes` needs a comment carrying the gh login's eyes reaction.
-GATE_MODES = ("marker", "eyes")
+# marker, then looks for discussion newer than that review; `eyes` needs a comment
+# carrying the gh login's eyes reaction; `pass` needs the gh login's review summary
+# to say verdict=pass for the head SHA.
+GATE_MODES = ("marker", "eyes", "pass")
 
 
 @dataclass
@@ -134,3 +136,4 @@ class RunConfig:
     # Default keeps a daemon.json saved before this field loadable on --resume.
     pr_discover_exclude_branches: list = field(default_factory=list)
     gate: str = "marker"
+    ignore_comment_authors: list = field(default_factory=list)

@@ -266,7 +266,7 @@ class LoopRunner:
         discovered = discover_prs(self.config)
         items = []
         for done, found in enumerate(discovered, start=1):
-            item = _build_gated_item(found, self.config.gate)
+            item = _build_gated_item(found, self.config)
             items.append(item)
             self.emit("discovery_progress", done, len(discovered), item)
         return items
@@ -753,7 +753,7 @@ class LoopRunner:
             pass
 
 
-def _build_gated_item(found: DiscoveredPr, gate_mode: str) -> PrItem:
+def _build_gated_item(found: DiscoveredPr, config: RunConfig) -> PrItem:
     item = PrItem(
         repo=found.repo,
         number=found.number,
@@ -788,10 +788,27 @@ def _build_gated_item(found: DiscoveredPr, gate_mode: str) -> PrItem:
         item.skip_reason = found.skip_reason
         return item
 
-    if gate_mode == "eyes":
+    if config.gate == "eyes":
         return _apply_eyes_gate(item)
+    if config.gate == "pass":
+        return _apply_pass_gate(item)
 
     item.verdict = gate.decide_verdict(snapshot.head_sha, snapshot.marker_sha)
+    if item.verdict is Verdict.SKIP and snapshot.scanned_through is not None:
+        try:
+            has_new_discussion = gate.get_has_new_discussion(
+                item.repo,
+                item.number,
+                snapshot.scanned_through,
+                config.ignore_comment_authors,
+            )
+        except gate.GhError as error:
+            item.state = PrState.FAILED
+            item.verdict = Verdict.UNKNOWN
+            item.error = f"discussion check failed: {error}"
+            return item
+        if has_new_discussion:
+            item.verdict = Verdict.INCREMENTAL
     if item.verdict is Verdict.SKIP:
         item.state = PrState.SKIP
         item.skip_reason = SkipReason.HEAD_ALREADY_REVIEWED
@@ -813,6 +830,24 @@ def _apply_eyes_gate(item: PrItem) -> PrItem:
     item.verdict = Verdict.SKIP
     item.state = PrState.SKIP
     item.skip_reason = SkipReason.NO_PENDING_EYES
+    return item
+
+
+def _apply_pass_gate(item: PrItem) -> PrItem:
+    """Run when my summary passes this head and I have not decided on the PR yet."""
+    try:
+        skip_reason = gate.get_pass_skip_reason(item.repo, item.number, item.head_sha)
+    except gate.GhError as error:
+        item.state = PrState.FAILED
+        item.verdict = Verdict.UNKNOWN
+        item.error = f"pass check failed: {error}"
+        return item
+    if skip_reason is None:
+        item.verdict = Verdict.FULL
+        return item
+    item.verdict = Verdict.SKIP
+    item.state = PrState.SKIP
+    item.skip_reason = skip_reason
     return item
 
 

@@ -131,13 +131,42 @@ rm -rf /tmp/auto-review-pr-dashboard-$(id -u)
    `gh pr view --json title,author,headRefOid,comments`，標題、作者和 head 都以這次的
    結果為準。
    - `pr-discover` 判成 Draft 或 WIP 的 PR，直接是 `Skip (WIP)`。
-   - 其他的找出最新一則 `<!-- review-pr-branches: head=<sha> -->` marker：沒有 marker
-     就是 `Full`，marker 的 SHA 跟現在的 head 不同就是 `Incremental`，相同就是 `Skip`。
-     `Skip` 的 PR 一樣看得到，只是不會派 agent。
+   - 其他的看 gh 帳號自己貼的最新一則 review summary
+     （`<!-- pr-review-findings-summary: schema=v1 ... -->`）。`Skip` 的 PR 一樣看得到，
+     只是不會派 agent。
+
+     | 狀況 | 判斷 |
+     |---|---|
+     | 沒有任何 marker | `Full` |
+     | `reviewed-head` 跟現在的 head 不同 | `Incremental` |
+     | head 相同，`discussion-scanned-through` 之後有新討論 | `Incremental` |
+     | head 相同，沒有新討論 | `Skip` |
+
+   - 新討論是別人新增或編輯、內文不是空的 issue comment、review 或 inline comment
+     （含 thread 回覆）。gh 帳號自己，和 GitHub 標成 `Bot` 的帳號都不算。
+     `discussion-scanned-through=none` 時，任何一則都算新討論。
+   - 有些 CI 帳號在 GitHub 上是一般使用者，每次 build 都留言。agent 不把這種留言當討論，
+     PR 就會每輪重跑。加上 `--ignore-comment-author LOGIN`（可重複，不分大小寫），它的
+     issue comment、review 和 inline comment 就都不算新討論。`--gate eyes` 和
+     `--gate pass` 不看這個參數。
+   - 別人的 review 內文也有這個限制：如果 agent 沒把 `discussion-scanned-through` 推過
+     那則 review 的時間，這個 PR 會每輪重跑，直到時間點推過去為止。
+   - head 相同時才會多跑一個 `gh api graphql` 查討論，只看最新 100 則留言和 100 則
+     review。只按 Resolve、沒有留言的話偵測不到。
+   - 沒有 summary 時，改看最新一則舊的 `<!-- review-pr-branches: head=<sha> -->` marker：
+     SHA 不同是 `Incremental`，相同是 `Skip`，不看討論。
    - 加了 `--gate eyes` 就不看 marker，改用兩個 `gh api graphql` 查 issue comment 和
      review（含 inline comment 與 thread 回覆）：有任何一則帶 gh 帳號的 eyes 反應就是
      `Full`，沒有就是 `Skip`。查詢失敗時，跟下面一樣只有那個 PR 變成 `failed`。
-   - 某個 PR 的 `gh pr view` 失敗時，只有它變成 `failed`，判斷顯示 `Unknown`；
+   - 加了 `--gate pass` 也不看 marker，改用一個 `gh api graphql` 查 gh 帳號自己貼的
+     review summary。恰好一則，而且 marker 的 `pr`、`reviewed-head`、`verdict` 各出現一次，
+     分別等於這個 PR、現在的 head 和 `pass`，才是 `Full`，其他都是 `Skip`。最後編輯
+     summary 的是其他使用者，或那個帳號已刪除、查不到，也是 `Skip`；GitHub 標成 `Bot` 的
+     app 自動編輯（例如補上 ticket 連結）不影響。你已經 approve、request changes、有還沒送出的
+     草稿 review，或 review 被人撤回，也是 `Skip`；只有因為新 push 而自動失效的 approve 不算。只看最新 100 則留言。
+     approve 由 agent 照 `prompt.md` 送出，pr-react-bot 自己不會 approve，「貼了什麼」也
+     不會算到它。
+   - 某個 PR 的 `gh` 查詢失敗或回傳異常時，只有它變成 `failed`，判斷顯示 `Unknown`；
      `pr-discover` 已經跳過的 PR 則維持 skip。
    - 每個 `gh` 呼叫最多等 `GH_TIMEOUT_SEC`（120 秒，在 `gate.py`）。
 3. **審**：剩下的 PR 每個派一個 agent，同時最多 `--parallel` 個，審查指示來自

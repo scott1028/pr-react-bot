@@ -368,7 +368,11 @@ class DetailScreen(Screen):
                 return Text("Skip: WIP title; no agent started, nothing posted.", style="dim")
             if item.skip_reason is SkipReason.NO_PENDING_EYES:
                 return Text("Skip: no comment carries your eyes reaction; no agent started, nothing posted.", style="dim")
-            return Text("Skip: head SHA matches the last marker; no agent started, nothing posted.", style="dim")
+            if item.skip_reason is SkipReason.NO_PASS_VERDICT:
+                return Text("Skip: no summary of yours says verdict=pass for this head SHA, or another user edited it last; no agent started, nothing posted.", style="dim")
+            if item.skip_reason is SkipReason.REVIEW_ALREADY_DECIDED:
+                return Text("Skip: you already approved or requested changes, have a draft review, or had a review withdrawn; no agent started, nothing posted.", style="dim")
+            return Text("Skip: head SHA matches the last marker and no new discussion was found; no agent started, nothing posted.", style="dim")
         if item.state is PrState.CANCELLED:
             return Text("Cancelled: nothing was posted before the agent stopped.", style="magenta")
         if item.state is PrState.FAILED:

@@ -34,6 +34,8 @@ class SkipReason(str, Enum):
     WIP_TITLE = "wip-title"
     HEAD_ALREADY_REVIEWED = "head-already-reviewed"
     NO_PENDING_EYES = "no-pending-eyes"
+    NO_PASS_VERDICT = "no-pass-verdict"
+    REVIEW_ALREADY_DECIDED = "review-already-decided"
 
 
 TERMINAL_STATES = (PrState.DONE, PrState.FAILED, PrState.SKIP)

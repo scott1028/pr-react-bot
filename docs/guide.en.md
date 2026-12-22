@@ -134,16 +134,52 @@ Every round follows the same four steps:
    `gh pr view --json title,author,headRefOid,comments`, and its title, author, and head
    come from that.
    - A PR `pr-discover` called a Draft or WIP becomes `Skip (WIP)` right away.
-   - For the rest, the tool finds the newest `<!-- review-pr-branches: head=<sha> -->`
-     marker: no marker means `Full`, a marker SHA that differs from the current head means
-     `Incremental`, and a matching one means `Skip`. `Skip` PRs still show up; they just
-     never get an agent.
+   - For the rest, the tool reads the newest review summary the gh login posted
+     (`<!-- pr-review-findings-summary: schema=v1 ... -->`). `Skip` PRs still show up; they
+     just never get an agent.
+
+     | Situation | Verdict |
+     |---|---|
+     | no marker at all | `Full` |
+     | `reviewed-head` differs from the current head | `Incremental` |
+     | same head, new discussion after `discussion-scanned-through` | `Incremental` |
+     | same head, no new discussion | `Skip` |
+
+   - New discussion is an issue comment, review, or inline comment (thread replies
+     included) with text that someone else added or edited. The gh login itself and
+     accounts GitHub types as `Bot` don't count. With `discussion-scanned-through=none`,
+     any of them is new.
+   - Some CI accounts are ordinary users to GitHub and comment on every build. The agent
+     doesn't treat those comments as discussion, so the PR would run again every round.
+     With `--ignore-comment-author LOGIN` (repeatable, case-insensitive), that account's
+     issue comments, reviews, and inline comments are not new discussion. `--gate eyes`
+     and `--gate pass` don't use this flag.
+   - Someone else's review text has the same limit: if the agent doesn't move
+     `discussion-scanned-through` past that review, the PR runs again every round until it
+     does.
+   - Only a matching head costs one more `gh api graphql` query for the discussion, and it
+     reads the latest 100 comments and 100 reviews. Resolving a thread without a comment
+     goes unnoticed.
+   - Without a summary, the tool falls back to the newest older marker,
+     `<!-- review-pr-branches: head=<sha> -->`: a different SHA means `Incremental`, the
+     same one means `Skip`, and discussion is not read.
    - With `--gate eyes` the marker is ignored. Two `gh api graphql` queries read issue
      comments and reviews (inline comments and thread replies included): any of them
      carrying the gh login's eyes reaction means `Full`, none means `Skip`. A failed query
      fails only that PR, as below.
-   - When `gh pr view` fails for one PR, only that PR fails, and its verdict shows
-     `Unknown`; a PR `pr-discover` already skipped stays skipped.
+   - `--gate pass` ignores the marker too. One `gh api graphql` query reads the review
+     summary the gh login posted. Exactly one summary, whose marker has `pr`,
+     `reviewed-head`, and `verdict` once each and equal to this PR, the current head, and
+     `pass`, means `Full`; anything else means `Skip`, and so does a summary last edited
+     by another user or by a deleted account. An edit by an app GitHub types as `Bot`,
+     such as one that links ticket ids, is fine. An approval, a change request, or an
+     unsent draft review of yours, or one a person withdrew, also means `Skip`; only an
+     approval that a new push made stale does not count. Only the latest 100 comments are
+     read. The agent approves, following `prompt.md`; pr-react-bot never approves by
+     itself, and an approval is not counted as posted.
+   - When a `gh` query for one PR fails or returns something unexpected, only that PR
+     fails, and its verdict shows `Unknown`; a PR `pr-discover` already skipped stays
+     skipped.
    - Each `gh` call gets `GH_TIMEOUT_SEC` (120s, in `gate.py`).
 3. **Review.** Each remaining PR gets its own agent, at most `--parallel` at a time,
    following `prompt.md`. `--pr-timeout` covers the agent itself; once it exits, its

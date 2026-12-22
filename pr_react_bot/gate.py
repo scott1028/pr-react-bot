@@ -4,7 +4,8 @@ Everything here is deterministic - head SHA, marker lookup, and the before/after
 comment diff. None of it needs an AI, so the dashboard can show a full verdict table
 before spending a single token.
 
-The marker format follows the review-pr-branches skill.
+The summary marker follows the pr-review-loop skill; the older `head=` marker follows
+the review-pr-branches skill.
 """
 
 from __future__ import annotations
@@ -12,9 +13,11 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 
-from .models import Classification, PostedComment, PostKind, Verdict
+from .models import Classification, PostedComment, PostKind, SkipReason, Verdict
 
 GH_TIMEOUT_SEC = 120
 
@@ -25,6 +28,10 @@ REVIEW_MARKER_RE = re.compile(
 )
 PASSED_MARKER_RE = re.compile(
     r"<!--[\s]*review-pr-branches:[\s]*passed-comment=\d+[\s]+head="
+)
+# The pr-review-loop skill writes this marker at the top of its one summary comment.
+SUMMARY_MARKER_RE = re.compile(
+    r"<!-- pr-review-findings-summary: schema=v1 ([^>]*)-->"
 )
 CLASSIFICATION_RE = re.compile(r"^\s*\*\*(blocking|non-blocking|blocking-question)\*\*")
 
@@ -59,16 +66,25 @@ def run_gh(args: list[str], label: str | None = None) -> str:
     return process.stdout
 
 
-def run_gh_json(args: list[str]):
-    output = run_gh(args).strip()
+def run_gh_json(args: list[str], label: str | None = None):
+    output = run_gh(args, label).strip()
     if not output:
         return None
     try:
         return json.loads(output)
     except json.JSONDecodeError as error:
         raise GhError(
-            f"gh {' '.join(args)} returned non-JSON output: {error}"
+            f"gh {label or ' '.join(args)} returned non-JSON output: {error}"
         ) from error
+
+
+@contextmanager
+def reading_reply(command: str):
+    """Only a GhError stays with one PR; any other error would end the daemon."""
+    try:
+        yield
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise GhError(f"gh {command} returned an unexpected reply: {error!r}") from error
 
 
 def get_marker_sha(comment_bodies: list[str]) -> str | None:
@@ -94,22 +110,123 @@ class GateSnapshot:
     author: str
     head_sha: str
     marker_sha: str | None
+    # How far my review summary read the discussion; None = the marker is an older one.
+    scanned_through: str | None = None
 
 
 def get_gate_snapshot(url: str) -> GateSnapshot:
-    """Title, author, head sha, and the latest review marker, in one gh call."""
-    payload = (
-        run_gh_json(["pr", "view", url, "--json", "title,author,headRefOid,comments"])
-        or {}
+    """Title, author, head sha, and the latest review marker, in one gh call.
+
+    My review summary goes before the older marker, whichever came last.
+    """
+    payload = run_gh_json(
+        ["pr", "view", url, "--json", "title,author,headRefOid,comments"]
     )
-    bodies = [comment.get("body", "") for comment in payload.get("comments") or []]
-    author = payload.get("author") or {}
-    return GateSnapshot(
-        title=payload.get("title", ""),
-        author=author.get("login", ""),
-        head_sha=payload.get("headRefOid", ""),
-        marker_sha=get_marker_sha(bodies),
+    with reading_reply(f"pr view {url}"):
+        comments = payload.get("comments") or []
+        author = payload.get("author") or {}
+        marker_sha = get_marker_sha([comment.get("body", "") for comment in comments])
+        scanned_through = None
+        for comment in comments:
+            match = SUMMARY_MARKER_RE.search(comment.get("body", ""))
+            if match and comment["viewerDidAuthor"]:
+                fields = dict(
+                    field.partition("=")[::2] for field in match.group(1).split()
+                )
+                marker_sha = fields.get("reviewed-head")
+                scanned_through = fields.get("discussion-scanned-through", "none")
+        return GateSnapshot(
+            title=payload.get("title", ""),
+            author=author.get("login", ""),
+            head_sha=payload["headRefOid"],
+            marker_sha=marker_sha,
+            scanned_through=scanned_through,
+        )
+
+
+def query_pull_request(repo: str, number: int, query: str, label: str) -> dict:
+    """The `pullRequest` of a one-page GraphQL query; read it in `reading_reply`."""
+    owner, name = repo.split("/", 1)
+    payload = run_gh_json(
+        [
+            "api",
+            "graphql",
+            "-f",
+            f"owner={owner}",
+            "-f",
+            f"repo={name}",
+            "-F",
+            f"number={number}",
+            "-f",
+            f"query={query}",
+        ],
+        label=label,
     )
+    return payload["data"]["repository"]["pullRequest"]
+
+
+# Not updatedAt: GitHub also moves it when nobody edited the text, so the gate would
+# start agents for nothing. Not createdAt: a draft inline comment keeps its draft time.
+POST_FIELDS = "viewerDidAuthor author { __typename login } body publishedAt lastEditedAt"
+# last: 100 is one page: an edit to an older comment or review goes unnoticed.
+DISCUSSION_QUERY = """
+query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      comments(last: 100) { nodes { %s } }
+      reviews(last: 100) { nodes { %s comments(first: 100) { nodes { %s } } } }
+    }
+  }
+}""" % (POST_FIELDS, POST_FIELDS, POST_FIELDS)
+
+
+def get_has_new_discussion(
+    repo: str, number: int, scanned_through: str, ignored_authors: list[str]
+) -> bool:
+    """Whether someone else wrote or edited text after `scanned_through`.
+
+    `ignored_authors` are automation accounts GitHub does not type as a Bot. Thread
+    replies are inline comments of a review. Resolving a thread is not text, so it is not
+    seen here.
+    """
+    ignored_logins = {login.lower() for login in ignored_authors}
+    label = "api graphql (discussion query)"
+    with reading_reply(label):
+        pull_request = query_pull_request(repo, number, DISCUSSION_QUERY, label)
+        posts = list(pull_request["comments"]["nodes"])
+        for review in pull_request["reviews"]["nodes"]:
+            posts += [review, *review["comments"]["nodes"]]
+        post_times = [
+            max(
+                _parse_time(time)
+                for time in (post["publishedAt"], post["lastEditedAt"])
+                if time
+            )
+            for post in posts
+            if not post["viewerDidAuthor"]
+            # A deleted account has no author; it still counts as someone else.
+            and not (
+                post["author"]
+                and (
+                    post["author"]["__typename"] == "Bot"
+                    or post["author"]["login"].lower() in ignored_logins
+                )
+            )
+            and post["body"].strip()
+        ]
+    if scanned_through == "none":
+        return bool(post_times)
+    try:
+        return any(time > _parse_time(scanned_through) for time in post_times)
+    except (TypeError, ValueError) as error:
+        raise GhError(
+            f"unreadable discussion-scanned-through in my summary: {scanned_through}"
+        ) from error
+
+
+def _parse_time(text: str) -> datetime:
+    # Python 3.10 cannot read the `Z` GitHub writes.
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
 # Same two queries as the fix-pr skill's Detect step; change them together.
@@ -165,6 +282,83 @@ def get_pending_eyes_count(repo: str, number: int) -> int:
         )
         count += len(output.split())
     return count
+
+
+# last: 100 is one page: a PR with 100 newer comments hides its summary and is skipped.
+PASS_QUERY = """
+query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      comments(last: 100) {
+        nodes {
+          viewerDidAuthor author { login } editor { __typename login } lastEditedAt body
+        }
+      }
+      reviews(last: 100, states: [PENDING, APPROVED, CHANGES_REQUESTED, DISMISSED]) {
+        nodes { id viewerDidAuthor state }
+      }
+      timelineItems(last: 100, itemTypes: [REVIEW_DISMISSED_EVENT]) {
+        nodes {
+          ... on ReviewDismissedEvent {
+            review { id }
+            pullRequestCommit { commit { oid } }
+          }
+        }
+      }
+    }
+  }
+}"""
+
+
+def get_pass_skip_reason(repo: str, number: int, head_sha: str) -> SkipReason | None:
+    """Why this PR must not be approved for the gh login now; None = approve it."""
+    label = "api graphql (pass query)"
+    # Everything is read before anything is decided, so a broken reply never decides.
+    with reading_reply(label):
+        pull_request = query_pull_request(repo, number, PASS_QUERY, label)
+        summaries = [
+            (comment, match.group(1).split())
+            for comment in pull_request["comments"]["nodes"]
+            if comment["viewerDidAuthor"]
+            for match in SUMMARY_MARKER_RE.finditer(comment["body"])
+        ]
+        has_pass_verdict = len(summaries) == 1 and _get_is_pass_summary(
+            *summaries[0],
+            [f"pr={repo}#{number}", f"reviewed-head={head_sha}", "verdict=pass"],
+        )
+        my_reviews = [
+            (review["id"], review["state"])
+            for review in pull_request["reviews"]["nodes"]
+            if review["viewerDidAuthor"]
+        ]
+        # A push that makes an approval stale is named in the event. Without that
+        # commit, a person withdrew it (or the base changed): not ours to redo.
+        stale_ids = {
+            event["review"]["id"]
+            for event in pull_request["timelineItems"]["nodes"]
+            if event["review"] and event["pullRequestCommit"]
+        }
+
+    if my_reviews:
+        review_id, state = my_reviews[-1]
+        if state != "DISMISSED" or review_id not in stale_ids:
+            return SkipReason.REVIEW_ALREADY_DECIDED
+    return None if has_pass_verdict else SkipReason.NO_PASS_VERDICT
+
+
+def _get_is_pass_summary(comment: dict, fields: list[str], expected: list[str]) -> bool:
+    """`expected` is sorted; each of its keys must appear once, with that value."""
+    # Anyone with write access can edit my comment, so another user must not be its last
+    # editor. A Bot may: the Jira app links ticket ids seconds after I post. `editor` is
+    # null when that account was deleted.
+    last_writer = comment["editor"] if comment["lastEditedAt"] else comment["author"]
+    if last_writer is None or (
+        last_writer["login"] != comment["author"]["login"]
+        and last_writer["__typename"] != "Bot"
+    ):
+        return False
+    keys = {field.partition("=")[0] for field in expected}
+    return sorted(field for field in fields if field.partition("=")[0] in keys) == expected
 
 
 def _paginated(args: list[str]) -> list[dict]:

@@ -73,8 +73,14 @@ pr-react-bot -a | -l | --kill <dir>... | --kill-all
   --pr-timeout MIN    kill one PR's AI process after this many minutes (default: 30)
   --cooldown MIN      minutes to wait after a suspected usage limit (default: 30)
   --parallel N        review at most N PRs at a time (default: 1)
-  --gate marker|eyes  marker (default): run when the head differs from the last marker;
-                      eyes: run while a comment carries the gh login's eyes reaction
+  --gate marker|eyes|pass  marker (default): run when the head differs from the last marker, or new
+                      discussion followed that review;
+                      eyes: run while a comment carries the gh login's eyes reaction;
+                      pass: run when that login's review summary says verdict=pass for the head
+                      and it has not approved or requested changes yet
+  --ignore-comment-author LOGIN
+                      LOGIN's comments are not new discussion, e.g. a CI account (repeatable;
+                      --gate marker only)
   --dry-run           explore only, print the verdict table, review nothing
   -l, --list          list working dirs with a live daemon to resume
   -a, --all           open the bot list: every bot you run; enter opens one, ← comes back
